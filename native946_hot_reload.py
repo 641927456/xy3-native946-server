@@ -27,7 +27,10 @@ def reload_modules():
     reload(native946_codec)
     import native946_classified_mall
     reload(native946_classified_mall)
-    import native946_refinement
+    import native946_refinement, native946_stellar_refinement, native946_gear_enhancements, native946_fobao
+    reload(native946_stellar_refinement)
+    reload(native946_gear_enhancements)
+    reload(native946_fobao)
     reload(native946_refinement)
     import native946_mall_uses,native946_cosmetics,native946_characters,native946_acceptance,native946_tasks,native946_activities,native946_campaign,native946_premium_items
     import native946_role_growth
@@ -38,7 +41,9 @@ def reload_modules():
     reload(native946_campaign)
     import native946_mall_guardians,native946_mall_bags,native946_mall_checkout,native946_mall_carving,native946_mall_portraits
     for module in (native946_mall_guardians,native946_mall_bags,native946_mall_checkout,native946_mall_carving,native946_mall_portraits,native946_mall_uses,native946_cosmetics,native946_characters,native946_acceptance,native946_tasks,native946_activities):reload(module)
-    import native946_friends, native946_mail, native946_trade
+    import native946_friends, native946_mail, native946_trade, native946_flight_flags, native946_rookie_guide
+    reload(native946_flight_flags)
+    reload(native946_rookie_guide)
     reload(native946_friends)
     reload(native946_mail)
     reload(native946_trade)
@@ -74,8 +79,11 @@ def reload_modules():
     for module in (native946_guardian_jade,native946_guardian_skill_details,native946_guardian_ui,native946_neidan,native946_skillbooks,native946_guardian_score):
         reload(module)
     for module in (native946_hero_page,native946_hero_extra_points,native946_hero_resistance,native946_hero_titles):reload(module)
-    import native946_daily_content
+    import native946_daily_content, native946_sanjie_workshop
+    reload(native946_sanjie_workshop)
     reload(native946_daily_content)
+    import native946_ordinary_gems
+    reload(native946_ordinary_gems)
     import native946_star_rewards, native946_achievements, native946_constellations
     reload(native946_star_rewards)
     reload(native946_constellations)
@@ -84,6 +92,9 @@ def reload_modules():
     from sys import modules
     reload(native946_inventory_locks);reload(native946_inventory)
     reload(native946_progression)
+    import native946_player_market, native946_player_auction
+    reload(native946_player_market)
+    reload(native946_player_auction)
     reload(native946_summons)
     reload(native946_map)
     import native946_temp_inventory,native946_wilderness
@@ -127,11 +138,13 @@ def reload_gameplay(database, logins):
         invalidate_caches()
         reload_modules()
         import native946_afei_society, native946_constellations, native946_friends
-        import native946_guardian_chamber, native946_mail
+        import native946_guardian_chamber, native946_mail, native946_player_market, native946_player_auction
+        import native946_gear_enhancements, native946_flight_flags
 
         with transaction(database, write=True) as db:
             for module in (native946_afei_society, native946_constellations, native946_friends,
-                           native946_guardian_chamber, native946_mail):
+                           native946_guardian_chamber, native946_mail, native946_player_market, native946_player_auction,
+                           native946_gear_enhancements, native946_flight_flags):
                 module.schema(db)
         for login in logins:
             game = login.gameplay

@@ -74,6 +74,8 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertNotIn(5349,ids)
         self.assertFalse({98,100}.intersection(ids))
         self.assertLess(ids.index(2135),ids.index(2151))
+        self.assertEqual(ids.index(4552)+1,ids.index(2135))
+        self.assertEqual(MessageReader(entry[ids.index(4552)][3:]).integer(),1)
         self.assertEqual(ids[ids.index(2151)+1:ids.index(2151)+3],[2703,2139])
         battle.finish(False)
         replies=self.svc.drain(self.a)
@@ -1309,6 +1311,8 @@ class WildernessPartyTests(unittest.TestCase):
         ids=[mid(reply) for reply in replies]
         self.assertIn(2167,ids)
         self.assertEqual(ids[ids.index(2167):],[2167])
+        self.assertEqual(ids.index(4552)+1,ids.index(2135))
+        self.assertEqual(MessageReader(replies[ids.index(4552)][3:]).integer(),battle.state['round'])
         self.assertEqual(battle.state['phase'],'drawing')
 
     def test_reconnected_member_confirms_the_new_clients_playback(self):
@@ -1320,8 +1324,12 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertIn(2167,[mid(reply) for reply in self.svc.reconnect_packets(restored)])
         self.call(self.b,2184)
         self.assertEqual((battle.state['round'],battle.state['phase']),(1,'drawing'))
-        self.call(restored,2184)
+        rebuilt=self.call(restored,2184)
         self.assertEqual((battle.state['round'],battle.state['phase']),(2,'input'))
+        for replies in (rebuilt,self.svc.drain(self.b)):
+            labels=[p for p in replies if mid(p)==4552]
+            self.assertEqual(len(labels),1)
+            self.assertEqual(MessageReader(labels[0][3:]).integer(),2)
 
     def test_reconnect_announces_current_round_before_pending_guardian_menu(self):
         battle=self.battle(pet=True)
@@ -1333,8 +1341,10 @@ class WildernessPartyTests(unittest.TestCase):
         replies=self.svc.reconnect_packets(restored)
         ids=[mid(reply) for reply in replies]
         self.assertLess(ids.index(2135),ids.index(2151))
+        self.assertEqual(ids.index(4552)+1,ids.index(2135))
         self.assertEqual(ids[ids.index(2151)+1:ids.index(2151)+3],[2703,2139])
         self.assertEqual(MessageReader(replies[ids.index(2135)][3:]).integer(),5)
+        self.assertEqual(MessageReader(replies[ids.index(4552)][3:]).integer(),5)
         self.assertEqual(MessageReader(replies[ids.index(2151)][3:]).integer(),battle.current_pet(aid)['id'])
 
     def test_reconnect_waiting_team_member_drains_the_opening_effect_without_input(self):

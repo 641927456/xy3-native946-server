@@ -120,10 +120,53 @@ class InventoryTests(unittest.TestCase):
         with self.p.transaction() as db:db.execute('UPDATE inventory SET amount=499 WHERE id=1')
         g=self.game();self.send(g,803,8,12,8,1)
         self.assertEqual(sorted(i['amount'] for i in g.progression.snapshot()['items'] if i['type']==4000),[1,500])
+    def test_native_material_stack_limit_matches_sorter_and_keeps_remainder(self):
+        g=self.game();p=g.progression;grid=NativeGrid()
+        with p.transaction() as db:
+            target,source=(db.execute(
+                'INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,46631,8,?,?)',
+                (p.cid,slot,amount)).lastrowid for slot,amount in ((12,9800),(13,320)))
+        grid.apply(p.item_packets())
+        grid.apply(self.send(g,803,8,13,8,12))
+        self.assert_grid(grid,p)
+        self.assertEqual((grid.items[target]['amount'],grid.items[source]['amount']),(9999,121))
+
+    def test_expiry_survives_split_and_incompatible_stacks_stay_separate(self):
+        g=self.game();p=g.progression
+        expiry=2_000_000_000
+        with p.transaction() as db:
+            db.execute('INSERT INTO cosmetic_expiry VALUES(?,?)',(1,expiry))
+            permanent=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,8,11,2)',
+                                 (p.cid,)).lastrowid
+        p.split(1,8,12,2)
+        split=next(i['id'] for i in p.snapshot()['items'] if i['page']==8 and i['slot']==12)
+        p.item_packets()
+        self.send(g,803,8,12,8,11)
+        self.assertEqual(p.merge([1,permanent]),set())
+        self.assertEqual(p.merge([1,split]),{1,split})
+        with p.transaction(write=False) as db:
+            rows=db.execute('''SELECT i.id,i.slot,i.amount,e.expires FROM inventory i
+                               LEFT JOIN cosmetic_expiry e ON e.item_id=i.id
+                               WHERE i.character_id=? AND i.type=4000 ORDER BY i.slot''',(p.cid,))
+            self.assertEqual([tuple(row) for row in rows],[(1,1,5,expiry),(permanent,11,2,None)])
+
+    def test_legacy_task_kit_can_be_sorted_with_native_type_and_original_saved_id(self):
+        g=self.game();p=g.progression;grid=NativeGrid()
+        with p.transaction() as db:
+            iid=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,6901,8,12,4)',
+                           (p.cid,)).lastrowid
+        grid.apply(p.item_packets())
+        self.assertEqual((grid.items[iid]['type'],grid.items[iid]['icon']),(8496,2085))
+        grid.apply(self.send(g,795,8,12,8,11))
+        self.assert_grid(grid,p)
+        saved=next(i for i in p.snapshot()['items'] if i['id']==iid)
+        self.assertEqual((saved['type'],saved['slot'],saved['amount']),(6901,11,4))
+
     def test_merge_ack_does_not_reopen_native_merge_dialog(self):
         self.p.split(1,8,12,2);g=self.game();ids=[i['id'] for i in self.p.snapshot()['items'] if i['type']==4000]
+        g.progression.item_packets()
         reply=g.receive(802,MessageReader(bytes([len(ids)])+b''.join(number(i) for i in ids)))
-        self.assertNotIn(784,[int.from_bytes(p[1:3],'little') for p in reply])
+        self.assertEqual([int.from_bytes(p[1:3],'little') for p in reply],[780,789])
         self.assertEqual(sum(i['amount'] for i in self.p.snapshot()['items'] if i['type']==4000),5)
     def test_malformed_drag_rolls_back_rows_and_wire_cache(self):
         g=self.game();g.progression.item_packets();before=g.progression.snapshot()['items'];positions=dict(g.progression._known_item_positions)

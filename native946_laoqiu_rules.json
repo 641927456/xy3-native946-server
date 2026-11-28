@@ -1,0 +1,14 @@
+{
+  "policy_source": "本机领取规则。每角色免费领取一套，不限制领取等级或转生。装备的穿戴要求取对应属性配置。",
+  "accessory_source": "两件通用饰品沿用用户实物，共用四种领取方向。实物浮窗没有方向门槛。",
+  "direction_codes": {"1": "敏捷", "2": "力量", "3": "根骨", "4": "灵性"},
+  "extra_samples": {
+    "狐不归": {
+      "source": "2014-01-28 经典版攻略的锁檀盈弦实物截图，截图显示当前耐久 397，发放时沿用现有最大耐久配置。https://jingyan.baidu.com/article/49ad8bce7f683e5834d8fadd.html",
+      "direction": "灵性",
+      "slot": 4,
+      "native_type": 5623,
+      "properties": {"攻击": 326, "加强震慑": 18.0}
+    }
+  }
+}

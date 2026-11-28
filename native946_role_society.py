@@ -4,8 +4,9 @@ All mutating operations use the caller's transaction and real owned resources.
 Missing server-only prices are disclosed in the data file and panel text.
 """
 import json,secrets
+from datetime import date
 from time import time
-from native946_role_systems import DATA,RULES,state,save,wire,text,notice,require,number,character,grade,pay,take,count,give,counter
+from native946_role_systems import DATA,RULES,state,save,wire,text,notice,require,number,character,grade,pay,take,count,give,counter,day
 
 OFFICIAL_NAMES=['未入仕','预备役','从九品','正九品','从八品','正八品','从七品','正七品','从六品','正六品','从五品','正五品','从四品','正四品','从三品','正三品','从二品','正二品','从一品','正一品']
 OFFICIAL_ATTRS={'气血':('hpmax',100),'法力':('mpmax',100),'攻击':('attack',20),'防御':('defense',50),'速度':('initiative',2),'抗混乱':('ReDisorder',5),'抗封印':('ReSeal',5)}
@@ -27,6 +28,17 @@ def task_list(s):
     task=s.get('task');desc='本机巡查：在任意野外战斗中获胜3次后再次点击领取功绩。'
     if task:desc='巡查进度 '+str(task['kills'])+'/'+str(task['need'])+'，完成后点击交付。'
     return wire(656,text([dict(Key='local_patrol',TaskName='交付巡查' if task else '领取巡查',LeftCount=1,TaskDesc=desc)]))
+def record_patrol_completion(s, stamp):
+    s['task_completed'] = s.get('task_completed', 0) + 1
+    previous = s.get('task_completed_day')
+    if previous == stamp:
+        return
+    consecutive = previous and (date.fromisoformat(stamp) - date.fromisoformat(previous)).days == 1
+    streak = s.get('task_streak', 0) + 1 if consecutive else 1
+    s.update(task_completed_day=stamp, task_streak=streak,
+             task_best_streak=max(s.get('task_best_streak', 0), streak))
+
+
 def posts(db,cid,available=False,page=1):
     where='taken_by IS NULL AND done=0 AND character_id<>?' if available else 'character_id=?'
     rows=db.execute('SELECT p.*,c.name,c.level FROM native_official_posts p JOIN characters c ON c.id=p.character_id WHERE '+where+' ORDER BY p.id LIMIT 50 OFFSET ?',(cid,(page-1)*50 if available else 0)).fetchall()
@@ -62,6 +74,8 @@ def receive_official(game,db,mid,a):
             reward=RULES['official_task_cash']
             if task.get('post'):
                 post=db.execute('SELECT * FROM native_official_posts WHERE id=? AND taken_by=? AND done=0',(task['post'],cid)).fetchone();require(post,'悬赏任务已结算。');reward+=post['reward']*post['amount'];db.execute('UPDATE native_official_posts SET done=1 WHERE id=?',(post['id'],))
+            else:
+                record_patrol_completion(s, day())
             db.execute('UPDATE characters SET gold=gold+? WHERE id=?',(reward,cid));s['task']=None
     elif mid==675:
         amount=number(a[0],1,10,'悬赏数量');reward=number(a[1],1,10000000,'悬赏单价');counter(s,'posts',10);pay(db,cid,amount*reward);db.execute('INSERT INTO native_official_posts(character_id,amount,reward) VALUES(?,?,?)',(cid,amount,reward))

@@ -52,6 +52,28 @@ class GuardianUITests(unittest.TestCase):
                           for i in (*range(2,6),*range(7,14))])
         self.assertEqual([r.string() for _ in range(3)],[b'{}',b'{}',b'']);r.finish()
 
+    def test_guardian_information_includes_both_pill_categories_from_owned_panel(self):
+        with self.g.progression.transaction() as db:
+            db.execute('UPDATE summons SET level=180,rebirth=2,ascension=1 WHERE id=?', (self.sid,))
+            db.execute('INSERT INTO legacy_neidan (summon_id,kind,level,rebirth) VALUES (?,231,140,2)', (self.sid,))
+            db.execute('INSERT INTO native_new_neidan (summon_id,kind,level,stage,advance) VALUES (?,283,180,3,5)',
+                       (self.sid,))
+
+        info = self.send(727, ['number'], [self.sid])
+        equipped = self.send(760, ['number'], [self.sid])
+        self.assertEqual(info[:3], packet(684, [], []))
+        self.assertEqual(equipped[:3], packet(716, [], []))
+        view_reader = MessageReader(info[3:])
+        panel_reader = MessageReader(equipped[3:])
+        self.assertEqual(view_reader.integer(), self.sid)
+        self.assertEqual(panel_reader.integer(), self.sid)
+        read_record(view_reader, 'summon_info')
+        view = [read_record(view_reader, 'neidan_info') for _ in range(view_reader.take(1)[0])]
+        panel = [read_record(panel_reader, 'neidan_info') for _ in range(panel_reader.take(1)[0])]
+        self.assertEqual(view, panel)
+        self.assertEqual([(row['neidan_id'], row['nei_type']) for row in view], [(231, 0), (283, 2)])
+        self.assertEqual(view[1]['desc'], '{30.00}')
+
     def test_special_skill_grid_reports_locked_and_unlearned_slots(self):
         sid=self.s.acquire(3374,'special-grid:fixture')
         with self.g.progression.transaction() as db:

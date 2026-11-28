@@ -162,6 +162,7 @@ class Summons:
         for key in ATTRS:row[key]+=gear.pop(key,0)
         row.update(guardian_stats(row))
         row['unmodified_hpmax']=row['hpmax']
+        row['unmodified_attack']=row['attack']
         from native946_training import effects
         with self.progression.transaction(write=False) as db:
             bonus=effects(db,self.progression.cid)
@@ -590,10 +591,12 @@ class Summons:
         from native946_skillbooks import SkillBooks
         return SkillBooks(self).packet(sid)
 
-    def neidan_packet(self,sid):
+    def neidan_records(self,sid):
         from native946_neidan_legacy import LegacyNeidan
         from native946_neidan import installed,records
         with self.progression.transaction(write=False) as db:
             legacy=LegacyNeidan(self).records(sid)
-            rows=records(installed(db,sid))
-        return packet(716,['number',('array','neidan_info')],[sid,legacy+rows])
+            return legacy+records(installed(db,sid))
+
+    def neidan_packet(self,sid):
+        return packet(716,['number',('array','neidan_info')],[sid,self.neidan_records(sid)])

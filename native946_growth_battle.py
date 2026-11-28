@@ -8,6 +8,7 @@ from native946_characters import ROLES
 from native946_classified_mall import ICON as CLASSIFIED_MALL_ICON
 from native946_equipment import COMPLETION, persist
 from native946_guardian_lottery import ICON as GUARDIAN_LOTTERY_ICON
+from native946_player_market import LOCAL_RULES as PLAYER_MARKET_RULES
 
 DATA = json.loads(Path(__file__).with_name("native946_growth_battle_data.json").read_text("utf-8"))
 LEVELS = DATA["levels"]
@@ -18,7 +19,9 @@ FIRST_CHARGE_DURABILITY = COMPLETION["starter"]["5022"]["durability"]
 FIRST_CHARGE_INDEX = -1
 ICON = 17
 ICONS = (GUARDIAN_LOTTERY_ICON, ICON, ANNIVERSARY_CARDS_ICON, CLASSIFIED_MALL_ICON)
-ICON_LIST_VERSION = 3
+if PLAYER_MARKET_RULES['auction_single_zone']:
+    ICONS += (125,)
+ICON_LIST_VERSION = 4
 REQUESTS = {2574, 2575, 2576}
 WRITES = REQUESTS
 

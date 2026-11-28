@@ -247,12 +247,23 @@ def panel_packets(game):
 
 def npc_menu(game,npc):
     from native946_npc_services import NpcServices
-    return NpcServices(game)._menu(npc['npc_id'],'阵法学习等级、进阶前置和材料沿用原生条件。本机陪练每次消耗现金10000×等级、经验100000×等级，获得20熟练，每日50次。',
-        [('学习、查看和修炼阵法',dict(kind='lineup_npc',op='open')),('七十二变',dict(kind='lineup_npc',op='transform'))])
+    from native946_transform import EXCHANGE_NPC, exchange_action
+
+    choices = [('学习、查看和修炼阵法', dict(kind='lineup_npc', op='open')),
+               ('七十二变', dict(kind='lineup_npc', op='transform'))]
+    if (npc['scene_id'], npc['npc_id']) == EXCHANGE_NPC:
+        choices.extend((('本机变身卡兑换', exchange_action('catalog')),
+                        ('兑换卸妆水', exchange_action('remover'))))
+    return NpcServices(game)._menu(npc['npc_id'],
+        '阵法学习等级、进阶前置和材料沿用原生条件。本机陪练每次消耗现金10000×等级、经验100000×等级，获得20熟练，每日50次。',
+        choices)
 
 def npc_execute(game,nid,action):
     from native946_npc_services import NpcServices
     npc=NpcServices(game).validate(nid);require(npc.get('name')=='崩将军','请到花果山找崩将军。')
+    if action['op'] == 'transform_exchange':
+        from native946_transform import Transform
+        return Transform(game).exchange(npc, action)
     if action['op']=='transform':
         from native946_transform import Transform
         return (packet(1183,['string'],['dlg_npc_chat']),*Transform(game).messages(1),packet(3993,['string'],['dlg_new72trans_main']))

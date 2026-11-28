@@ -258,6 +258,11 @@
       "task_end": "佩服佩服，请往下一关挑战！",
       "task_end_final": "武林盟主之位，非你莫属！",
       "token_points": 6,
+      "hongyi_reward": {
+        "amount": 60,
+        "version": "sanjie-wulin-hongyi-local-v1",
+        "source": "任务来源为网易2012-10-31全服维护公告第1条。本机规则按用户确认，整轮五场胜利后各合资格参战队员获60枚。正式服数量待核。"
+      },
       "targets": [
         {
           "scene_id": 2001,

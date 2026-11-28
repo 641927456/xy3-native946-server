@@ -343,7 +343,13 @@
       "name": "九天玄机",
       "metadata_present": true,
       "numerical_parameters_from_server": true,
-      "complete_effect_verified": false
+      "complete_effect_verified": false,
+      "local_battle_rule": {
+        "source": "用户指定的本机规则。保留原本机随机降低一项人法抗性的效果。每个目标的命中率从原本机的 100% 逐百分点扣除抗九天玄机。",
+        "base_hit_per_mille": 1000,
+        "human_resist_reduction_per_mille": 100,
+        "duration_rounds": 3
+      }
     },
     "357": {
       "name": "干戈化帛",
@@ -1292,13 +1298,23 @@
       "name": "敲骨",
       "metadata_present": true,
       "numerical_parameters_from_server": true,
-      "complete_effect_verified": false
+      "complete_effect_verified": false,
+      "verified_constraints": {
+        "source": "Classic 3.0.822 announcement and ascended level 180 tooltip sample",
+        "classic_announcement": "https://xy3.163.com/2024/05/14/6355_1155198.html",
+        "ascended_180": {"current_hp_percent": 7, "attack_cap_percent": 300, "hp_limit_percent": 25}
+      }
     },
     "4808": {
       "name": "天道盈亏",
       "metadata_present": true,
       "numerical_parameters_from_server": true,
-      "complete_effect_verified": false
+      "complete_effect_verified": false,
+      "verified_constraints": {
+        "source": "Classic 3.0.822 announcement and ascended level 180 tooltip sample",
+        "classic_announcement": "https://xy3.163.com/2024/05/14/6355_1155198.html",
+        "ascended_180": {"enemy_pet_hp_percent": 20, "attack_cap_percent": 300, "combo_per_mille": 400, "rounds": 3}
+      }
     },
     "4814": {
       "name": "贯天撼海",

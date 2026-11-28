@@ -1,6 +1,7 @@
 """Treasure map instances awarded by the existing NPC quest system."""
 from functools import lru_cache
 from random import Random
+from time import time
 
 from native946_codec import text_notice
 from native946_daily_content import DATA
@@ -53,6 +54,8 @@ def dig(game, iid):
         kind = Random(f'{seed}:{iid}').choice(drops)
         consume(db, p.cid, iid)
         give(db, p, kind)
+        db.execute("INSERT INTO native_role_system_events VALUES(?,'treasure_dig',?,?)",
+                   (p.cid, str(iid), int(time())))
         cash = table.get('cash',0)
         if cash:
             db.execute('UPDATE characters SET gold=gold+? WHERE id=?', (cash, p.cid))

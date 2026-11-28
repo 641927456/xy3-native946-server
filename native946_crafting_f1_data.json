@@ -1,0 +1,4555 @@
+{
+  "version": "946-f1-workshop-level13-v1",
+  "source": "946 configs.wdf 83a21957 (F1), 505d8e68 (items), a5658dfa (parts and races), 55f1de05 (recipes)",
+  "durability_source": "本机已有作坊配置，F1 无耐久字段",
+  "sampling_source": "沿用本机组内抽取方式，F1 提供候选组和区间，权重待核实",
+  "grade": 13,
+  "recipes": {
+    "22": {
+      "name": "天魔血剑",
+      "roles": {
+        "易水寒": {
+          "native_type": 5599,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134281,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134285,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134289,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134293,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134297,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "23": {
+      "name": "刑天战斧",
+      "roles": {
+        "朱邪铁勒": {
+          "native_type": 7075,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134321,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134325,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134329,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134333,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134337,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "24": {
+      "name": "孔雀翎羽刃",
+      "roles": {
+        "天山雪": {
+          "native_type": 5611,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134341,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134345,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134349,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134353,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134357,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "25": {
+      "name": "乌日神戟",
+      "roles": {
+        "武尊神": {
+          "native_type": 5575,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134521,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134525,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134529,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 145, "high": 218},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134533,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134537,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 56, "high": 84},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "26": {
+      "name": "魂火魔刀",
+      "roles": {
+        "杀破狼": {
+          "native_type": 5631,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134441,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134445,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134449,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134453,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134457,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "27": {
+      "name": "百花凰冠",
+      "roles": {
+        "红蔷": {
+          "native_type": 7147,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134381,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134385,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134389,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134393,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134397,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "28": {
+      "name": "幽翠兰之欲",
+      "roles": {
+        "牵小牛": {
+          "native_type": 5643,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134501,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134505,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134509,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134513,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134517,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "29": {
+      "name": "紫电剑",
+      "roles": {
+        "澹台却邪": {
+          "native_type": 5627,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134421,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134425,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134429,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134433,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134437,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "30": {
+      "name": "御影之傲月",
+      "roles": {
+        "媚灵狐": {
+          "native_type": 5635,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134461,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134465,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134469,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134473,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134477,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "31": {
+      "name": "阴月寒爪",
+      "roles": {
+        "宓罗": {
+          "native_type": 18691,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134705,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134709,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134713,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134717,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134721,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "32": {
+      "name": "金兰义刃",
+      "roles": {
+        "钟离": {
+          "native_type": 18750,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134684,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134688,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134692,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134696,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134700,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "83": {
+      "name": "火凤羽丝",
+      "roles": {
+        "玄天姬": {
+          "native_type": 5995,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134581,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134585,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134589,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 166, "high": 249},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134593,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134597,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 64, "high": 96},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "84": {
+      "name": "前世今生",
+      "roles": {
+        "青衫隐隐": {
+          "native_type": 5639,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134481,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134485,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134489,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134493,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134497,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "85": {
+      "name": "手足情之彩",
+      "roles": {
+        "蝶翼": {
+          "native_type": 5591,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134601,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134605,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134609,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 166, "high": 249},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134613,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134617,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 64, "high": 96},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "86": {
+      "name": "锁檀盈弦",
+      "roles": {
+        "狐不归": {
+          "native_type": 5623,
+          "slot": 4,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134401,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134405,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134409,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 120, "high": 180, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134413,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 64, "high": 96, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134417,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "87": {
+      "name": "龙睛",
+      "roles": {
+        "水玲珑": {
+          "native_type": 5595,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134621,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134625,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134629,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 166, "high": 249},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134633,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134637,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 64, "high": 96},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "88": {
+      "name": "莲心禅语",
+      "roles": {
+        "曼珠沙华": {
+          "native_type": 18809,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134747,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134751,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134755,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 166, "high": 249},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134759,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 115, "high": 172},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134763,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 64, "high": 96},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "89": {
+      "name": "平沙落雁",
+      "roles": {
+        "迦楼": {
+          "native_type": 18641,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134642,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134646,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134650,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134654,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134658,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "120": {
+      "name": "火凤黄金冠",
+      "roles": {
+        "天山雪,潇湘,红蔷,子桑": {
+          "native_type": 5038,
+          "slot": 1,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134037,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134045,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134053,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 5, "high": 8},
+                  {"name": "加强封印", "low": 5, "high": 8},
+                  {"name": "加强昏睡", "low": 5, "high": 8}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134061,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134069,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "媚灵狐,青衫隐隐,牵小牛,宓罗": {
+          "native_type": 5046,
+          "slot": 1,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134077,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134085,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134093,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强震慑", "low": 56, "high": 84, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134101,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134109,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "玄天姬,蝶翼,水玲珑,曼珠沙华": {
+          "native_type": 5030,
+          "slot": 1,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134117,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 25, "high": 38},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134125,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134133,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 38, "high": 57},
+                  {"name": "加强水法伤害", "low": 33, "high": 50},
+                  {"name": "加强雷法伤害", "low": 48, "high": 72}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134141,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 25, "high": 38},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134149,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "124": {
+      "name": "龙神战盔",
+      "roles": {
+        "易水寒,慕容,朱邪铁勒,迦楼": {
+          "native_type": 5034,
+          "slot": 1,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134033,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134041,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134049,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强混乱", "low": 5, "high": 8},
+                  {"name": "加强封印", "low": 5, "high": 8},
+                  {"name": "加强昏睡", "low": 5, "high": 8}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134057,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134065,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "狐不归,澹台却邪,杀破狼,钟离": {
+          "native_type": 5042,
+          "slot": 1,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134073,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134081,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134089,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强震慑", "low": 56, "high": 84, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134097,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134105,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "武尊神,皮影仙,画魂,夜蛟": {
+          "native_type": 5026,
+          "slot": 1,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134113,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "最大气血", "low": 60, "high": 90}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 95, "high": 142},
+                  {"name": "抗雷法", "low": 136, "high": 204},
+                  {"name": "抗水法", "low": 95, "high": 142},
+                  {"name": "抗火法", "low": 108, "high": 163}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 22, "high": 33},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134121,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "反击几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "命中", "low": 40, "high": 60},
+                  {"name": "狂暴几率", "low": 40, "high": 60, "divisor": 10},
+                  {"name": "致命几率", "low": 40, "high": 60, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134129,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 145, "high": 218},
+                  {"name": "抗雷法", "low": 208, "high": 312},
+                  {"name": "抗水法", "low": 145, "high": 218},
+                  {"name": "抗火法", "low": 166, "high": 249}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 33, "high": 50},
+                  {"name": "加强水法伤害", "low": 33, "high": 50},
+                  {"name": "加强雷法伤害", "low": 48, "high": 72}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134137,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 64, "high": 96}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 22, "high": 33},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134145,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 10, "high": 15}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 47, "high": 71},
+                  {"name": "抗雷法", "low": 68, "high": 102},
+                  {"name": "抗水法", "low": 47, "high": 71},
+                  {"name": "抗火法", "low": 54, "high": 81}
+                ],
+                [
+                  {"name": "物理反震几率", "low": 80, "high": 120, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "143": {
+      "name": "天仙羽衣",
+      "roles": {
+        "天山雪,潇湘,红蔷,子桑": {
+          "native_type": 5282,
+          "slot": 3,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134157,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134165,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134173,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 5, "high": 8},
+                  {"name": "加强封印", "low": 5, "high": 8},
+                  {"name": "加强昏睡", "low": 5, "high": 8}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134181,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134189,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "媚灵狐,青衫隐隐,牵小牛,宓罗": {
+          "native_type": 5290,
+          "slot": 3,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134197,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134205,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134213,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强震慑", "low": 56, "high": 84, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134221,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134229,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "玄天姬,蝶翼,水玲珑,曼珠沙华": {
+          "native_type": 5274,
+          "slot": 3,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134237,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 32, "high": 48},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134245,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134253,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 48, "high": 72},
+                  {"name": "加强水法伤害", "low": 33, "high": 50},
+                  {"name": "加强雷法伤害", "low": 48, "high": 72}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134261,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强火法伤害", "low": 32, "high": 48},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134269,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "147": {
+      "name": "龙神战铠",
+      "roles": {
+        "易水寒,慕容,朱邪铁勒,迦楼": {
+          "native_type": 5278,
+          "slot": 3,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134153,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134161,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134169,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强混乱", "low": 5, "high": 8},
+                  {"name": "加强封印", "low": 5, "high": 8},
+                  {"name": "加强昏睡", "low": 5, "high": 8}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134177,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134185,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "狐不归,澹台却邪,杀破狼,钟离": {
+          "native_type": 5286,
+          "slot": 3,
+          "native_race": 2,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134193,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134201,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134209,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强震慑", "low": 56, "high": 84, "divisor": 10}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134217,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强震慑", "low": 32, "high": 48, "divisor": 10}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134225,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        },
+        "武尊神,皮影仙,画魂,夜蛟": {
+          "native_type": 5270,
+          "slot": 3,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134233,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "最大气血", "low": 144, "high": 216}
+                ],
+                [
+                  {"name": "抗混乱", "low": 12, "high": 19},
+                  {"name": "抗封印", "low": 12, "high": 19},
+                  {"name": "抗中毒几率", "low": 12, "high": 19},
+                  {"name": "抗昏睡", "low": 12, "high": 19}
+                ],
+                [
+                  {"name": "抗风法", "low": 50, "high": 75},
+                  {"name": "抗雷法", "low": 72, "high": 108},
+                  {"name": "抗水法", "low": 50, "high": 75},
+                  {"name": "抗火法", "low": 57, "high": 86}
+                ],
+                [
+                  {"name": "防御", "low": 328, "high": 492}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 22, "high": 33},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134241,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 96, "high": 144}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 520, "high": 780}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "反击几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "命中", "low": 88, "high": 132},
+                  {"name": "狂暴几率", "low": 88, "high": 132, "divisor": 10},
+                  {"name": "致命几率", "low": 88, "high": 132, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134249,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大法力", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 72, "high": 109},
+                  {"name": "抗雷法", "low": 104, "high": 156},
+                  {"name": "抗水法", "low": 72, "high": 109},
+                  {"name": "抗火法", "low": 83, "high": 124}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 33, "high": 50},
+                  {"name": "加强水法伤害", "low": 33, "high": 50},
+                  {"name": "加强雷法伤害", "low": 48, "high": 72}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134257,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "最大气血", "low": 128, "high": 192}
+                ],
+                [
+                  {"name": "抗混乱", "low": 14, "high": 21},
+                  {"name": "抗封印", "low": 14, "high": 21},
+                  {"name": "抗中毒几率", "low": 14, "high": 21},
+                  {"name": "抗昏睡", "low": 14, "high": 21}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 22, "high": 33},
+                  {"name": "加强水法伤害", "low": 22, "high": 33},
+                  {"name": "加强雷法伤害", "low": 32, "high": 48}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134265,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "速度", "low": 20, "high": 31}
+                ],
+                [
+                  {"name": "抗混乱", "low": 9, "high": 14},
+                  {"name": "抗封印", "low": 9, "high": 14},
+                  {"name": "抗中毒几率", "low": 9, "high": 14},
+                  {"name": "抗昏睡", "low": 9, "high": 14}
+                ],
+                [
+                  {"name": "抗风法", "low": 28, "high": 42},
+                  {"name": "抗雷法", "low": 40, "high": 60},
+                  {"name": "抗水法", "low": 28, "high": 42},
+                  {"name": "抗火法", "low": 32, "high": 48}
+                ],
+                [
+                  {"name": "防御", "low": 192, "high": 288}
+                ],
+                [
+                  {"name": "连击几率", "low": 176, "high": 264, "divisor": 10}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "176": {
+      "name": "赤金两仪之龙凤配",
+      "roles": {
+        "皮影仙": {
+          "native_type": 5579,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134541,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134545,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134549,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 145, "high": 218},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134553,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134557,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 56, "high": 84},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "177": {
+      "name": "天地于心",
+      "roles": {
+        "画魂": {
+          "native_type": 5583,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134561,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134565,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134569,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 145, "high": 218},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134573,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134577,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 56, "high": 84},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "178": {
+      "name": "八卦阴阳扇",
+      "roles": {
+        "慕容": {
+          "native_type": 5603,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134301,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134305,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134309,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134313,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134317,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强混乱", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "179": {
+      "name": "紫云扇",
+      "roles": {
+        "潇湘": {
+          "native_type": 5615,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134361,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134365,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134369,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134373,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134377,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "180": {
+      "name": "火枢犀牛兽",
+      "roles": {
+        "子桑": {
+          "native_type": 18582,
+          "slot": 4,
+          "native_race": 1,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134663,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134667,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134671,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 12, "high": 19},
+                  {"name": "加强封印", "low": 12, "high": 19},
+                  {"name": "加强昏睡", "low": 12, "high": 19}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134675,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 6, "high": 9},
+                  {"name": "加强封印", "low": 6, "high": 9},
+                  {"name": "加强昏睡", "low": 6, "high": 9}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134679,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强中毒几率", "low": 3, "high": 4},
+                  {"name": "加强封印", "low": 3, "high": 4},
+                  {"name": "加强昏睡", "low": 3, "high": 4}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "181": {
+      "name": "燕戈景风",
+      "roles": {
+        "夜蛟": {
+          "native_type": 18868,
+          "slot": 4,
+          "native_race": 3,
+          "durability": 1000,
+          "directions": {
+            "均衡": {
+              "native_help": 134726,
+              "level": 90,
+              "need": {
+                "balanced": 270
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 400, "high": 600}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "力量": {
+              "native_help": 134730,
+              "level": 90,
+              "need": {
+                "力量": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 840, "high": 1260}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ],
+                [
+                  {"name": "连击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "反击几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "命中", "low": 144, "high": 216},
+                  {"name": "狂暴几率", "low": 144, "high": 216, "divisor": 10},
+                  {"name": "致命几率", "low": 144, "high": 216, "divisor": 10}
+                ]
+              ]
+            },
+            "灵性": {
+              "native_help": 134734,
+              "level": 90,
+              "need": {
+                "灵性": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 145, "high": 218},
+                  {"name": "加强水法伤害", "low": 145, "high": 218},
+                  {"name": "加强雷法伤害", "low": 208, "high": 312}
+                ]
+              ]
+            },
+            "根骨": {
+              "native_help": 134738,
+              "level": 90,
+              "need": {
+                "根骨": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 100, "high": 151},
+                  {"name": "加强雷法伤害", "low": 144, "high": 216},
+                  {"name": "加强水法伤害", "low": 100, "high": 151}
+                ]
+              ]
+            },
+            "敏捷": {
+              "native_help": 134742,
+              "level": 90,
+              "need": {
+                "敏捷": 335
+              },
+              "rows": [
+                [
+                  {"name": "攻击", "low": 272, "high": 408}
+                ],
+                [
+                  {"name": "加强风法伤害", "low": 56, "high": 84},
+                  {"name": "加强水法伤害", "low": 56, "high": 84},
+                  {"name": "加强雷法伤害", "low": 80, "high": 120}
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -35,6 +35,34 @@ class WorkshopTests(unittest.TestCase):
         self.assertEqual(self.send(289),b'\xe6\0\0\0')
         self.assertEqual(self.game.progression.snapshot(),before)
 
+    def test_flag_recipes_use_native_business_frames_and_require_an_actual_commercial_rank(self):
+        before = self.game.progression.snapshot()
+        self.assertEqual(mid(self.send(289)), 230)
+        for workshop in (8, 9, 10, 11, 12, 22):
+            for expertise in (0, 1):
+                reply = self.send(235, workshop, expertise)
+                self.assertEqual(mid(reply), 188)
+                reader = MessageReader(reply[1:])
+                self.assertEqual(reader.integer(), workshop)
+                count = reader.take(1)[0]
+                entries = [tuple(reader.integer() for _ in range(3)) for _ in range(count)]
+                self.assertEqual(entries, [(6213, 0, 5), (47207, 0, 5)] if workshop != 22 and expertise == 0 else [])
+                self.assertEqual(reader.integer(), expertise)
+                reader.finish()
+        for item in (6213, 47207):
+            quote = self.send(234, 9, item, 0)
+            self.assertEqual(mid(quote), 187)
+            reader = MessageReader(quote[1:])
+            self.assertEqual((reader.integer(), reader.integer(), reader.integer()), (9, item, 0))
+            self.assertEqual(reader.take(1), b'\x00')
+            self.assertEqual(reader.integer(), 850)
+            reader.finish()
+            self.assertEqual(mid(self.send(233, 9, item, 1, 0)), 98)
+            self.assertEqual(mid(self.send(234, 9, item, 1)), 98)
+        for args in ((8, 2), (7, 0), (9, 0, 5)):
+            self.assertEqual(mid(self.send(235, *args)), 98)
+        self.assertEqual(self.game.progression.snapshot(), before)
+
     def test_level_twenty_join_all_seven_and_cold_reload(self):
         self.level(20);self.send(3597);before=self.game.progression.snapshot()
         for wid in range(1,8):

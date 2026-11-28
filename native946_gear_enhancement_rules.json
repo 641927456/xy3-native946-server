@@ -1,0 +1,21 @@
+{
+  "authority": "本机规则。原生费用、门槛、部位与套装数值另见 native946_gear_enhancement_data.json。",
+  "smelt_progress_per_attempt": 600,
+  "second_plan_cash": 1000000,
+  "switch_plan_cash": 5000,
+  "gear_energy_max": 10000,
+  "gear_energy_per_minute": 100,
+  "soul_pool": [2008, 2010, 2011],
+  "fobao_open_cash": 30000,
+  "fobao_slots": [1, 2, 3, 4, 5],
+  "fobao_exchange_tokens": 150,
+  "fobao_dust_tokens": 100,
+  "fobao_polish_cash": 20000,
+  "fobao_polish_material": [6108, 1],
+  "fobao_exchange_types": [40001, 40002, 40003, 40004, 40005, 40006],
+  "fobao_values": {
+    "良品": [3, 80, 10],
+    "佳品": [5, 140, 16],
+    "极品": [7, 200, 24]
+  }
+}

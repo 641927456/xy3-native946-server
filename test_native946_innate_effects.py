@@ -25,6 +25,81 @@ def fighter(fid, camp, skills=()):
                 innate_skills=[dict(stunt_id=skill) for skill in skills])
 
 
+class FullLevelGuardianReactionTests(unittest.TestCase):
+    def test_bone_damage_from_real_hit_updates_native_damage_and_hp_limit(self):
+        from native946_codec import packet
+        from native946_role_battle import Runtime, nums
+
+        for level, fly, feng, hp, bonus, expected_hit, expected_extra in (
+            (180, 1, 0, 2010, 0, 100, 133),
+            (180, 1, 0, 10000, 500, 150, 300),
+            (179, 1, 0, 2010, 0, 100, 191),
+            (180, 0, 0, 2010, 0, 100, 191),
+            (180, 1, 1, 2010, 0, 100, 191),
+        ):
+            with self.subTest(level=level, fly=fly, feng=feng, hp=hp):
+                pet = fighter(1, 4, (4807,))
+                pet.update(attack=1000, unmodified_attack=100, role_damage_percent=bonus)
+                pet['innate_skills'][0].update(grade=level, fly=fly, feng=feng)
+                target = fighter(2, 3)
+                target.update(hp=hp, hpmax=hp)
+                runtime = Runtime({1: pet, 2: target}, {}, 1, AlwaysProc(), {})
+                runtime.normal_attack_hit(pet, target, dict(damage=100, miss=False, effect=0),
+                                          primary=True, active=True)
+                self.assertEqual(target['hp'], hp - expected_hit - expected_extra)
+                self.assertEqual(target['hp_limit'], hp - expected_extra // 4)
+                activation = packet(2157, ['number', 'number', ('array', 'number'), 'number'], [1, 2, [2], 4807])
+                self.assertIn(activation, runtime.out)
+                self.assertIn(nums(2164, 2, -expected_extra, 1, 0), runtime.out)
+                self.assertIn(nums(2158, 2, 2, hp - expected_extra // 4), runtime.out)
+
+    def test_mandate_uses_each_enemy_guardians_base_hp_at_start_and_summon(self):
+        from native946_codec import packet
+        from native946_role_battle import Runtime, nums
+
+        class ComboRoll(AlwaysProc):
+            value = 399
+
+            def randrange(self, *args):
+                return self.value if args == (1000,) else super().randrange(*args)
+
+        for entry_round in (1, 4):
+            with self.subTest(entry_round=entry_round):
+                pet = fighter(1, 4, (4808,))
+                pet.update(hp=850, hpmax=1000, hp_limit=900, attack=1000, unmodified_attack=100)
+                pet['innate_skills'][0].update(grade=180, fly=1)
+                small = dict(fighter(2, 3), hp=700, hpmax=5000, unmodified_hpmax=1000)
+                large = dict(fighter(3, 3), hp=20000, hpmax=40000, unmodified_hpmax=20000, invisible=True)
+                fighters = {2: small, 3: large, 4: dict(fighter(4, 3), hp=0),
+                            5: dict(fighter(5, 3), kind='enemy'), 6: fighter(6, 4)}
+                rng = ComboRoll()
+                if entry_round == 1:
+                    fighters[1] = pet
+                runtime = Runtime(fighters, {}, entry_round, rng, {})
+                if entry_round != 1:
+                    fighters[1] = pet
+                    runtime.prepare(pet)
+                runtime.prepare(pet)
+                self.assertEqual((pet['hp'], pet['hp_limit'], pet['hpmax']), (1350, 1400, 1500))
+                self.assertIn(nums(2158, 1, 3, 1500), runtime.out)
+                self.assertIn(nums(2158, 1, 1, 1350), runtime.out)
+                self.assertEqual(pet['role_combo_chance'], 400)
+
+                attack = packet(2157, ['number', 'number', ('array', 'number'), 'number'], [1, 5, [5], 10])
+                for roll, count in ((399, 2), (400, 1)):
+                    first = len(runtime.out)
+                    rng.value = roll
+                    runtime.attack(pet, fighters[5])
+                    self.assertEqual(runtime.out[first:].count(attack), count)
+                runtime.round += 2
+                runtime.begin_round()
+                self.assertEqual(pet['role_combo_chance'], 400)
+                runtime.round += 1
+                runtime.begin_round()
+                self.assertEqual(pet['role_combo_chance'], 0)
+                self.assertEqual(pet['hpmax'], 1500)
+
+
 class InnateEffectTests(unittest.TestCase):
     setUp = BasicBookTests.setUp
     send = BasicBookTests.send

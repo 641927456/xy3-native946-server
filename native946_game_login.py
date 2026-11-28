@@ -115,6 +115,8 @@ class NativeGameLogin:
             game.source_port=self.source_port
             game.outbound_wake=getattr(self,'native_wake',None)
             self.current_character=character;self.gameplay=game
+            from native946_player_market import finish_session as market_session
+            market_notices=market_session(self.characters.database,cid,login=True)
             game.party_service.refresh_run_speeds(game)
             game.auto_level()
             result=self.world_packets(character)
@@ -122,7 +124,7 @@ class NativeGameLogin:
             from native946_friends import Friends, presence_changed
             from native946_mail import initial_packets as mail_packets
             from native946_give import saved_settings
-            result=(*result,*Friends(game).initial_packets(),*mail_packets(game),*saved_settings(game))
+            result=(*result,*Friends(game).initial_packets(),*mail_packets(game),*saved_settings(game),*market_notices)
             from native946_newbie_rewards import begin as begin_newbie_rewards
             result=(*result,*begin_newbie_rewards(game))
             if not character['last_entered_at'] and not game.battle:

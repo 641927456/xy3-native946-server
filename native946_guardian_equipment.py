@@ -6,7 +6,7 @@ from native946_gear_services import bench_access
 from native946_refinement import Refinement, debit
 
 
-REFERENCE_WIRE_VERSION=7
+REFERENCE_WIRE_VERSION=8
 SPECIAL=range(42040,42050)
 SPECIAL_UNLOCK=46518
 ITEMS={**COMPLETION['guardians'],**{str(kind):dict(slot='特别版守护法宝',level=4) for kind in SPECIAL}}
@@ -227,6 +227,8 @@ def receive(game,mid,reader):
             debit(db,p.cid,600000)
             for r in inputs:consume(db,r,1)
             db.execute('UPDATE inventory SET type=? WHERE character_id=? AND id=?',(result,p.cid,previous))
+            from native946_achievements import TOP_GUARDIAN_ARTIFACT_CRAFT, record_craft
+            record_craft(db, p.cid, TOP_GUARDIAN_ARTIFACT_CRAFT)
     else:
         count=2 if mid==1929 else 3
         ids=[]

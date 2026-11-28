@@ -47,7 +47,8 @@ class InventoryButtonTests(unittest.TestCase):
         self.assertEqual([(i['amount'],i['lock']) for i in stack],[(5,1)])
     def test_native_discard_deletes_only_the_owned_bag_item(self):
         g=self.game();g.progression.item_packets();reply=self.send(g,798,1)
-        self.assertIn(780,[mid(p) for p in reply]);self.assertNotIn(1,{i['id'] for i in g.progression.snapshot()['items']})
+        self.assertEqual([mid(p) for p in reply],[780]);self.assertNotIn(1,{i['id'] for i in g.progression.snapshot()['items']})
+        self.assertEqual(mid(self.send(g,798,1)),98)
         g.progression.move_item(4,3,3);self.assertEqual(mid(self.send(g,798,4)),98)
         self.assertEqual(mid(self.send(g,798,9999999)),98)
     def test_time_lock_requires_ten_day_wait_and_code_after_application(self):
@@ -81,10 +82,17 @@ class InventoryButtonTests(unittest.TestCase):
         s=g.summons.get(sid);self.assertEqual(g.summons.list_record(s)['Lock'],1);self.assertEqual(g.summons.info_record(s)['Lock'],1)
         self.assertEqual(mid(self.send(g,882,1,9999999)),98)
     def test_empty_card_listing_and_icon_request_have_complete_native_replies(self):
-        g=self.game();p=self.send(g,1441,1);self.assertEqual(mid(p),1243)
-        r=MessageReader(p[3:]);self.assertEqual(r.integer(),0);self.assertEqual(r.take(1),b'\0')
-        self.assertEqual([r.integer() for _ in range(6)],[0,0,0,0,1,1]);r.finish()
-        self.assertEqual(mid(self.send(g,2610)),2609)
+        game = self.game()
+        reply = self.send(game, 1441, 1)
+        self.assertEqual(mid(reply), 1243)
+        # The native 946 common_const.lua defines CARD_FRAG as 1.
+        self.assertEqual(self.send(game, 1354, 1), reply)
+        reader = MessageReader(reply[3:])
+        self.assertEqual(reader.integer(), 1)
+        self.assertEqual(reader.take(1), b'\0')
+        self.assertEqual([reader.integer() for _ in range(6)], [0, 0, 0, 0, 1, 1])
+        reader.finish()
+        self.assertEqual(mid(self.send(game, 2610)), 2609)
     def test_extra_data_and_shortcut_removal_do_not_discard_the_item(self):
         g=self.game();before=g.progression.snapshot()['items']
         p=g.receive(3758,MessageReader(number(1)+b'\1'+string_field('JingPlanIndex')));self.assertEqual(mid(p),3756)

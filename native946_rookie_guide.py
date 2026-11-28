@@ -10,6 +10,7 @@ import re
 
 from native946_codec import packet
 from native946_codec import text_notice
+from native946_flight_flags import FLIGHT_ACHIEVEMENT
 
 DATA = json.loads(Path(__file__).with_name('native946_rookie_guide_data.json').read_text('utf8'))
 GROUPS = DATA['groups']
@@ -19,8 +20,9 @@ ICON_PAGE_SIZE = 7
 
 
 def attained(row, snapshot):
-    """Do not infer missing story, daily, item-use or reward history."""
     text = row['mini_desc']
+    if text == ACHIEVEMENTS[FLIGHT_ACHIEVEMENT]['mini_desc']:
+        return bool(snapshot.get('flight_flag_used'))
     match = re.fullmatch(r'(?:成功)?升到(?:(\d)转)?(\d+)级', text)
     if match is None:
         return False

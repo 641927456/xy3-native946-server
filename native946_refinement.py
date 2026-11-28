@@ -6,6 +6,8 @@ from secrets import choice, randbelow
 from time import time
 
 from native946_codec import packet, text_notice
+from native946_stellar_refinement import (PERCENT_TRAITS as STELLAR_PERCENT, REQUESTS as STELLAR_REQUESTS,
+                                         TRAIT_LABELS as STELLAR_LABELS, WRITES as STELLAR_WRITES)
 
 
 REFERENCE_WIRE_VERSION=1
@@ -22,9 +24,9 @@ GEAR_RULES={
 GEAR_OPERATIONS={2767:('shenbing',False),2768:('shenbing',True),2770:('xianqi',False),
                  2771:('xianqi',True),3424:('jing',False),3425:('jing',True)}
 DISASSEMBLY={2766:'shenbing',2769:'xianqi'}
-WRITES={2981,*GEAR_OPERATIONS,*DISASSEMBLY}
+WRITES={2981,*GEAR_OPERATIONS,*DISASSEMBLY,*STELLAR_WRITES}
 NATIVE_PREVIEW_REQUESTS={281,282,287,288,4587,4591}
-REQUESTS=WRITES | NATIVE_PREVIEW_REQUESTS
+REQUESTS=WRITES | NATIVE_PREVIEW_REQUESTS | STELLAR_REQUESTS
 # Wire operations from COMMON_CONST in bin_script.wdf, block f006b779.
 NATIVE_PREVIEWS={
     'fairy_compose': (203, 3, '仙器合成暂未开放结算。1→2阶需8点灵气和和田玉，2→3阶需8点和珊瑚玉，'
@@ -45,6 +47,8 @@ BATTLE={'Duds'+name:name for name in (
     'ReHaoran','ReGeshan','ImmAbsorbDegree','PhyAbsorbDegree','AddThunder','AddWind','AddFire','AddWater',
     'IgThunder','IgWind','IgFire','IgWater',
 )}
+BATTLE.update({'DudsAdd'+name: 'Add'+name for name in ('Disorder','Seal','Faint')})
+BATTLE.update({name:name for name in (*STELLAR_PERCENT, *('EquipElement'+element for element in ('Fire','Wind','Thunder','Water')))})
 LABELS={name:row['AttrName'] for groups in DATA['ForgeTraitTbl'].values() for group in groups
         for section in group for name,row in section.items()}
 REFERENCE_KEYS={1:'Cor',2:'Mag',3:'Str',4:'Spe',6:'DudsHpMax',8:'DudsMpMax',
@@ -53,6 +57,7 @@ REFERENCE_KEYS={1:'Cor',2:'Mag',3:'Str',4:'Spe',6:'DudsHpMax',8:'DudsMpMax',
                 25:'DudsReWind',26:'DudsReWater',27:'DudsReThunder'}
 for _pool in DATA['reference_traits'].values():
     for _key,_label,*_range in _pool:LABELS.setdefault(REFERENCE_KEYS[_key],_label)
+LABELS.update(STELLAR_LABELS)
 REFERENCE_SLOTS={'xianqi':{1:6,2:7,3:8,4:9,5:10}}
 ORDINARY_SLOTS={1:3,2:4,3:2,4:1,5:5}
 
@@ -111,7 +116,8 @@ def save(db,cid,iid,value):
 
 def describe(value, now=None):
     if not value['traits']:return '尚未炼化'
-    parts=[f"{LABELS.get(key,key)} +{amount:g}" for key,amount,*_ in value['traits']]
+    parts=[f"{LABELS.get(key,key)} +{amount:g}"+('%' if key in STELLAR_PERCENT else '')
+           for key,amount,*_ in value['traits']]
     if value['expires']:
         seconds=max(0,value['expires']-(int(time()) if now is None else now))
         parts.append(f'炼化有效天数：{(seconds+DAY-1)//DAY}' if seconds else '炼化已到期')
@@ -134,7 +140,7 @@ def bonuses(db,cid,items,equipment_page):
                 attr=DIRECT[key];direct[attr]=direct.get(attr,0)+round(value)
             elif key in BATTLE:
                 attr=BATTLE[key]
-                units=1 if attr in ('ReHaoran','ReGeshan') else 10
+                units=1 if attr in ('ReHaoran','ReGeshan') or attr.startswith('EquipElement') else 10
                 battle[attr]=battle.get(attr,0)+round(value*units)
     strength=sum(r['level'] for r in db.execute(
         'SELECT item_id,level FROM native_fashion_strength WHERE character_id=?',(cid,)) if r['item_id'] in worn)
@@ -537,6 +543,9 @@ class Refinement:
                                                 text_notice('光环炼化已保存。随机词条采用本机规则。')))
 
     def receive(self,mid,reader):
+        if mid in STELLAR_REQUESTS:
+            from native946_stellar_refinement import StellarRefinement
+            return StellarRefinement(self.game).receive(mid,reader)
         if mid in NATIVE_PREVIEW_REQUESTS:
             return self.native_preview(mid,reader)
         if mid in GEAR_OPERATIONS:

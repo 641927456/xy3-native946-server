@@ -1,4 +1,9 @@
 {
+  "store_price_item": [["type", "number"], ["amount", "number"], ["id", "number"], ["usable", "number"], ["price", "number"]],
+  "price_summon_store": [["feng", "number"], ["id", "number"], ["grade", "number"], ["showtype", "number"], ["name", "string"], ["fly", "number"], ["jing", "number"], ["rei", "number"], ["price", "number"]],
+  "store_need_item": [["price", "number"], ["type", "number"], ["amount", "number"]],
+  "store_log_item": [["quan", "string"], ["needcash", "number"], ["itemamount", "number"], ["timestamp", "number"], ["buyer", "string"], ["itemname", "string"]],
+  "player_auction_gem_filter": [["gem_type", "number"], ["level_min", "number"], ["sub_att", "number"], ["level_max", "number"], ["sub_att_num", "number"], ["skill_att", "number"], ["main_att", "number"]],
   "shop_info": [["id", "number"], ["type", "number"], ["name", "string"], ["valid_count", "number"], ["total_count", "number"], ["owner_name", "string"], ["date", "number"]],
   "shop_buy": [["id", "number"], ["type", "number"], ["name", "string"], ["date", "number"], ["owner_name", "string"], ["owner_id", "number"], ["showid", "number"]],
   "price_summon": [["id", "number"], ["name", "string"], ["price", "number"]],
@@ -1821,6 +1826,20 @@
     ["summ_grade", "number"],
     ["needsumm", "number"]
   ],
+  "commexcseller_item": [
+    ["type", "number"],
+    ["id", "number"],
+    ["needitem", "number"],
+    ["summ_grade", "number"],
+    ["desc", "string"],
+    ["y", "number"],
+    ["suitindex", "number"],
+    ["token", "number"],
+    ["x", "number"],
+    ["summ_rei", "number"],
+    ["needsumm", "number"],
+    ["name", "string"]
+  ],
   "advitemexc_item": [
     [
       "pcount",
@@ -1929,6 +1948,7 @@
       "number"
     ]
   ],
+  "business_item_info": [["item_type_id", "number"], ["last_make", "number"], ["skill", "number"]],
   "zuofang_business_skill": [
     [
       "skill_name",

@@ -11,6 +11,20 @@ def known(actor):
     return {row['stunt_id'] for row in actor.get('innate_skills',())}
 
 
+def full_level_rule(kind):
+    from native946_guardian_rules import DATA as GUARDIAN_RULES
+
+    return GUARDIAN_RULES['skills'][str(kind)]['verified_constraints']['ascended_180']
+
+
+def ascended_180_rule(entry):
+    from native946_innate_effects import ascended_180
+
+    if ascended_180(entry):
+        return full_level_rule(entry['stunt_id'])
+    return None
+
+
 def stats(pet):
     ids=known(pet)
     for skill in ids.intersection(RULES):
@@ -73,10 +87,15 @@ def entering(runtime, pet):
             if 'penetration_per_mille' in rule:
                 runtime.buff(pet,'role_physical_penetration',rule['penetration_per_mille'],rule['rounds'],skill)
     if 4808 in ids:
-        rule=RULES[4808]
-        cap=pet['role_initial_attack']*rule['attack_cap_percent']//100
-        amount=sum(min(cap,unit['hpmax']*rule['enemy_pet_hp_percent']//100)
-                   for unit in runtime.enemies(pet) if unit['kind']=='pet')
+        entry = next(row for row in pet['innate_skills'] if row['stunt_id'] == 4808)
+        ascended = ascended_180_rule(entry)
+        rule = ascended or RULES[4808]
+        attack = pet.get('unmodified_attack', pet['role_initial_attack']) if ascended else pet['role_initial_attack']
+        cap = attack * rule['attack_cap_percent'] // 100
+        enemies = (unit for unit in runtime.living() if unit['camp'] != pet['camp']) if ascended else runtime.enemies(pet)
+        hp_field = 'unmodified_hpmax' if ascended else 'hpmax'
+        amount = sum(min(cap, unit.get(hp_field, unit['hpmax']) * rule['enemy_pet_hp_percent'] // 100)
+                     for unit in enemies if unit['kind'] == 'pet')
         restore_max_hp(runtime,pet,4808,amount)
         runtime.buff(pet,'role_combo_chance',rule['combo_per_mille'],rule['rounds'],4808)
     if 4901 in ids:
@@ -239,17 +258,22 @@ def after_hit(runtime, pet, target, amount, family, active):
         base+=max(0,pet.get('strength',0)-target.get('strength',0))//5
         runtime.control(pet,target,'disorder',base=min(900,base),duration=1)
     if 4807 in ids and active and target['hp']>0:
-        rule=RULES[4807]
-        extra=min(target['hp']*rule['current_hp_percent']//100,
-                  pet['role_initial_attack']*rule['attack_cap_percent']//100)
-        if extra:runtime.defer_guardian_reaction(bone_damage,pet,target,extra)
+        entry = next(row for row in pet['innate_skills'] if row['stunt_id'] == 4807)
+        ascended = ascended_180_rule(entry)
+        rule = ascended or RULES[4807]
+        attack = pet.get('unmodified_attack', pet['role_initial_attack']) if ascended else pet['role_initial_attack']
+        cap = attack * rule['attack_cap_percent'] // 100
+        amount = min(target['hp'] * rule['current_hp_percent'] // 100, cap)
+        if amount:
+            runtime.defer_guardian_reaction(bone_damage, pet, target, amount,
+                                            rule['hp_limit_percent'], cap if ascended else None)
 
 
-def bone_damage(runtime, pet, target, amount):
+def bone_damage(runtime, pet, target, amount, hp_limit_percent, damage_cap):
     if target['hp']<=0 or pet['hp']<=0:return
     runtime.group(pet,[target],4807)
-    dealt=runtime.damage(pet,target,amount,'impact',active=False)
-    target['hp_limit']=max(1,target.get('hp_limit',target['hpmax'])-dealt*RULES[4807]['hp_limit_percent']//100)
+    dealt=runtime.damage(pet,target,amount,'impact',active=False,damage_cap=damage_cap)
+    target['hp_limit']=max(1,target.get('hp_limit',target['hpmax'])-dealt*hp_limit_percent//100)
     target['hp']=min(target['hp'],target['hp_limit'])
     runtime.bars(target)
     runtime.end()

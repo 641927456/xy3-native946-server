@@ -27,6 +27,8 @@ def records(db,cid,kind='item'):
 def require_unlocked(db,cid,iid):
     if db.execute("SELECT 1 FROM native_object_locks WHERE character_id=? AND kind='item' AND object_id=?",(cid,iid)).fetchone():
         raise ValueError('该物品已经加锁，请先在物品加锁面板解锁。')
+    from native946_player_market import HOLD_ERROR,is_held
+    if is_held(db,1,iid):raise ValueError(HOLD_ERROR)
 
 def digest(code,salt):return pbkdf2_hmac('sha256',code.encode('ascii'),salt,120000)
 

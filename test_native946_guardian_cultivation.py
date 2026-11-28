@@ -63,6 +63,98 @@ class GuardianCultivationTests(unittest.TestCase):
                 self.assertEqual((record['neidan_id'],record['name']),(kind,skill_name))
                 self.assertIn(716,message_ids(self.send(755,self.sid,kind)))
 
+    def test_guardian_panel_reports_local_reactions_and_labels_full_level_references(self):
+        from native946_gameplay import ENEMY_ID
+        from native946_login import MessageReader
+        from native946_role_battle import nums
+        from test_native946_skillbooks import decode_record
+
+        sid = self.s.acquire(3362, 'cultivation:bangbo-tooltips')
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET level=180,rebirth=2,ascension=1 WHERE id=?', (sid,))
+        for skill in (4807, 4808):
+            self.assertIn(722, message_ids(self.send(763, sid, skill)))
+
+        def descriptions():
+            reply = self.send(761, sid)
+            self.assertEqual(message_ids(reply), [722])
+            reader = MessageReader(reply[3:])
+            self.assertEqual(reader.integer(), sid)
+            rows = [decode_record(reader, 'stunt_info') for _ in range(reader.take(1)[0])]
+            return {row['stunt_id']: row['desc'] for row in rows}
+
+        initial = descriptions()
+        for skill, current, reference in (
+            (4141, '立即隐身#G4#n回合', '飞升180级截图显示入场隐身概率#G102.32％#n'),
+            (4807, '入场攻击力的#G100％#n', '满级参考为当前气血7.00％'),
+            (4808, '连击率提高#G25.00％#n', '满级参考为敌方守护基础气血20.00％'),
+        ):
+            with self.subTest(skill=skill):
+                self.assertIn(current, initial[skill])
+                self.assertIn(reference, initial[skill])
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE native_innate_training SET level=180,rebirth=2,ascension=1 '
+                       'WHERE summon_id=? AND skill IN (4807,4808)', (sid,))
+            db.execute('UPDATE summons SET fight=0 WHERE character_id=?', (self.p.cid,))
+            db.execute('UPDATE summons SET fight=1 WHERE id=?', (sid,))
+        full = descriptions()
+        self.assertEqual(full[4807], '{7,300}')
+        self.assertEqual(full[4808], '{20,3,40.0,300}')
+
+        from test_native946_innate_effects import AlwaysProc
+
+        class NoCombo(AlwaysProc):
+            def randrange(self, *args):
+                return 400 if args == (1000,) else super().randrange(*args)
+
+        self.g.begin_battle()
+        before = self.g.battle['enemy_hp']
+        self.send(2178, 1)
+        with patch('native946_book_combat.local_rng', return_value=NoCombo()):
+            replies = self.send(2181, 3, ENEMY_ID)
+        pet = self.g.battle['pet']
+        damage = []
+        for reply in replies:
+            if int.from_bytes(reply[1:3], 'little') == 2164:
+                reader = MessageReader(reply[3:])
+                if reader.integer() == ENEMY_ID:
+                    damage.append(-reader.integer())
+        normal, extra = damage
+        self.assertGreater(extra, 0)
+        self.assertEqual(extra, min((before - normal) * 7 // 100, 3 * pet['unmodified_attack']))
+        self.assertIn(nums(2158, ENEMY_ID, 2, before - extra // 4), replies)
+        self.assertEqual(pet['role_combo_chance'], 400)
+
+    def test_guardian_panel_reports_pill_values_at_battle_precision(self):
+        from native946_login import MessageReader
+        from native946_neidan_legacy import effect, raw_list
+        from test_native946_skillbooks import decode_record
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET level=180,rebirth=2,ascension=1 WHERE id=?', (self.sid,))
+            db.executemany('INSERT INTO legacy_neidan (summon_id,kind,level,rebirth,energy) VALUES (?,?,100,2,?)',
+                           [(self.sid, 231, 10), (self.sid, 232, 0), (self.sid, 235, 10)])
+            db.execute('INSERT INTO native_new_neidan (summon_id,kind,level,stage) VALUES (?,283,179,3)',
+                       (self.sid,))
+        pet = self.s.get(self.sid)
+        with self.p.transaction(write=False) as db:
+            effects = {row['kind']: effect(row, pet) for row in raw_list(db, self.sid)}
+
+        reply = self.send(760, self.sid)
+        self.assertEqual(message_ids(reply), [716])
+        reader = MessageReader(reply[3:])
+        self.assertEqual(reader.integer(), self.sid)
+        rows = [decode_record(reader, 'neidan_info') for _ in range(reader.take(1)[0])]
+        reader.finish()
+        descriptions = {row['neidan_id']: row['desc'] for row in rows}
+        self.assertIn(f'目标法力上限的#G{effects[231]["ratio"]:.2f}％#n', descriptions[231])
+        self.assertIn(f'反击率降低#G{effects[232]["ignore"]:.2f}#n个百分点', descriptions[232])
+        self.assertIn('元气已耗尽', descriptions[232])
+        self.assertIn(f'自身攻击力的#G{effects[235]["ratio"]:.2f}％#n', descriptions[235])
+        self.assertEqual(pet['new_neidan_power'][283], 995)
+        self.assertEqual(descriptions[283], '{9.90}')
+
     def test_new_neidan_stops_at_corrected_caps_and_uses_them_for_stage_changes(self):
         from native946_neidan import grow, threshold
 

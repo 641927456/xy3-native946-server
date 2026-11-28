@@ -1,4 +1,5 @@
 """Daily content through normal 946 dialogue, combat and inventory messages."""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -100,17 +101,149 @@ class DailyContentTests(unittest.TestCase):
 
     def native_exchange(self, nid):
         advanced = nid == 5500
-        expected_mid = 1694 if advanced else 1686
+        expected_mid = 1694 if advanced else 1683
         replies = self.talk(2001,nid)
+        self.assertEqual([mid(p) for p in replies], [1025])
+        replies = self.choose(nid, 1)
         self.assertEqual(mid(replies[0]),1183)
         self.assertNotIn(1025,[mid(p) for p in replies])
-        reader = MessageReader(next(p for p in replies if mid(p)==expected_mid)[3:])
-        self.assertEqual(reader.integer(),nid)
-        if not advanced:self.assertEqual(reader.integer(),2)
-        schema = SCHEMAS['advitemexc_item' if advanced else 'excseller_item']
-        rows = [{name:reader.integer() for name,_ in schema} for _ in range(reader.take(1)[0])]
+        rows = self.exchange_rows(next(p for p in replies if mid(p)==expected_mid), nid)[1]
+        return replies, rows
+
+    def exchange_rows(self, reply, nid):
+        reader = MessageReader(reply[3:])
+        self.assertEqual(reader.integer(), nid)
+        advanced = mid(reply) == 1694
+        header = () if advanced else tuple(reader.integer() for _ in range(5))
+        schema = SCHEMAS['advitemexc_item' if advanced else 'commexcseller_item']
+        read = {'number':reader.integer, 'string':reader.string}
+        rows = [{name:read[kind]() for name,kind in schema} for _ in range(reader.take(1)[0])]
         reader.finish()
-        return replies, {row['type']:row for row in rows}
+        return header, {row['type']:row for row in rows}
+
+    def give_saved_sanjie_equipment(self, kind, *, with_suit=True):
+        from native946_daily_content import SANJIE_EQUIPMENT
+        from native946_equipment import persist
+
+        profile = dict(SANJIE_EQUIPMENT['goods'][str(kind)]['equipment'])
+        if not with_suit:
+            profile.pop('sanjie_suit')
+        p = self.a.progression
+        with p.transaction() as db:
+            page, slot = p.free_bag_slot(p._snapshot(db))
+            iid = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,1)',
+                             (p.cid,kind,page,slot)).lastrowid
+            persist(db,p.cid,iid,profile,profile['properties'])
+            db.execute('UPDATE native_equipment SET rule_version=? WHERE item_id=?',
+                       (SANJIE_EQUIPMENT['version'],iid))
+        p._cached_snapshot = None
+        return next(row for row in p.snapshot()['items'] if row['id'] == iid)
+
+    def test_sanjie_lu_yi_dialogue_routes_and_empty_catalogs_hold_player_assets(self):
+        self.set_points(300)
+        dialogue, = self.talk(2001, 4101)
+        reader = MessageReader(dialogue[3:])
+        self.assertEqual(reader.take(1)[0], 1)
+        self.assertIn('#Y星辰精华#n', reader.string().decode('gb18030'))
+        self.assertEqual(reader.integer(), 4101)
+        self.assertEqual(menu(dialogue)[1], ['我要兑换一些装备。', '我要兑换一些炼化用品。',
+                                            '我有些装备用不着了，卖给你。', '随便看看，你忙吧。'])
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1705, 4101, 6029, 1, -1, -1)])
+
+        replies = self.choose(4101, 1)
+        header, goods = self.exchange_rows(next(p for p in replies if mid(p) == 1683), 4101)
+        self.assertEqual(header, (1, -1, 3, 11, 0))
+        self.assertEqual(len(goods), 149)
+        self.assertEqual(len({(row['x'], row['y']) for row in goods.values()}), len(goods))
+        self.assertEqual(mid(replies[-1]), 1685)
+        reply = next(p for p in self.call(self.a, 1707, 4101, 1, 2, 1, -1) if mid(p) == 1683)
+        header, filtered = self.exchange_rows(reply, 4101)
+        self.assertEqual(header[:3], (1, 2, 3))
+        self.assertIn(20534, filtered)
+        self.assertNotIn(6029, filtered)
+        self.assertIn(1682, [mid(p) for p in self.call(self.a, 1706, 4101, 20534)])
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1705, 4101, 6029, 1, -1, -1)])
+
+        p = self.a.progression
+        before = p.snapshot()['items']
+        self.talk(2001, 4101)
+        refinement = self.choose(4101, 2)
+        header, essences = self.exchange_rows(next(p for p in refinement if mid(p) == 1683), 4101)
+        self.assertEqual(header, (3, -1, 3, 1, 0))
+        self.assertEqual(set(essences), {*range(31002, 31023), 31044})
+        self.assertTrue(all(row['token'] == 250 for row in essences.values()))
+        self.talk(2001, 4101)
+        recycling = self.choose(4101, 3)
+        reader = MessageReader(next(p for p in recycling if mid(p) == 1323)[3:])
+        self.assertEqual([reader.integer() for _ in range(3)], [4101, 300, 3300])
+        self.assertEqual(reader.take(1), b'\0')
+        reader.finish()
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1494, 4101, before[0]['id'])])
+        self.talk(2001, 4101)
+        self.assertEqual([mid(p) for p in self.choose(4101, 4)], [1183])
+        self.assertEqual((self.points(), p.snapshot()['items']), (300, before))
+
+    def test_sanjie_essence_price_attributes_atomic_purchase_and_bound_item(self):
+        from native946_daily_content import ESSENCE_GOODS
+        from native946_trade import ITEM_TYPES
+
+        self.set_points(500)
+        p = self.a.progression
+        kind = 31017
+        self.assertNotIn(kind, ITEM_TYPES)
+        tip = ESSENCE_GOODS[str(kind)]['tooltip']
+        self.assertIn('固定属性：加强雷法伤害20', tip)
+        self.talk(2001, 4101)
+        self.choose(4101, 1)
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1705, 4101, kind, 1, -1, -1)])
+        self.talk(2001, 4101)
+        replies = self.choose(4101, 2)
+        _, offers = self.exchange_rows(next(reply for reply in replies if mid(reply) == 1683), 4101)
+        self.assertEqual((offers[kind]['token'], offers[kind]['x'], offers[kind]['y']), (250, 4, 3))
+        preview, = self.call(self.a, 808, offers[kind]['id'], 0)
+        reader = MessageReader(preview[3:])
+        self.assertEqual(reader.integer(), offers[kind]['id'])
+        self.assertEqual(reader.string().decode('gb18030'), tip)
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1705, 4101, 11784, 1, -1, -1)])
+        with patch.dict(ESSENCE_GOODS[str(kind)], {'tooltip': ''}):
+            self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1705, 4101, kind, 1, -1, -1)])
+        self.assertEqual(self.points(), 500)
+        with patch('native946_inventory_features.give', side_effect=ValueError('物品存储空间不足，请先整理。')):
+            self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1705, 4101, kind, 1, -1, -1)])
+        self.assertEqual(self.points(), 500)
+        result = self.call(self.a, 1705, 4101, kind, 1, -1, -1)
+        item, = [item for item in self.inventory_packets(result).values() if item['type'] == kind]
+        self.assertEqual((self.points(), item['amount'], item['can_trade']), (250, 1, 0))
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1705, 4101, kind, 1, -1, -1)])
+        self.assertIn(tip.encode('gb18030'), p.item_description(item['id']))
+        self.assertIn(219, [mid(reply) for reply in self.call(self.a, 807, 0, item['id'])])
+        self.assertEqual(self.points(), 250)
+        self.assertIn(item['id'], {row['id'] for row in p.snapshot()['items']})
+
+    def test_advanced_sanjie_exchange_requires_choosing_the_dialogue_option(self):
+        self.set_points(2000)
+        dialogue, = self.talk(2001, 5500)
+        self.assertEqual(mid(dialogue), 1025)
+        reader = MessageReader(dialogue[3:])
+        self.assertEqual(reader.take(1)[0], 1)
+        self.assertEqual(reader.string().decode('gb18030'),
+                         '你可以用各种三界令在我这里兑换一些提升修为的物品，勤于三界事务，日后定会收获颇丰的。')
+        self.assertEqual(reader.integer(), 5500)
+        self.assertEqual(reader.take(1)[0], 2)
+        self.assertEqual([reader.string().decode('gb18030') for _ in range(2)],
+                         ['我想通过三界令兑换物品', '退出对话'])
+        self.assertEqual((reader.integer(), reader.integer()), (5500, 1))
+        reader.finish()
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1714, 5500, 45212, 1, 1)])
+        self.assertEqual([mid(reply) for reply in self.choose(5500, 2)], [1183])
+        self.assertIsNone(self.a.npc_service_session)
+        self.assertEqual(self.choose(5500, 1), ())
+
+        self.native_exchange(5500)
+        self.assertEqual(self.choose(5500, 1), ())
+        self.a.npc_service_session.pop('catalog_revision')
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 1714, 5500, 45212, 1, 1)])
+        self.assertEqual(self.points(), 2000)
 
     @staticmethod
     def inventory_packets(packets):
@@ -233,9 +366,76 @@ class DailyContentTests(unittest.TestCase):
         self.assertEqual(balance(self.a), 15)
         self.svc.drain(self.a)
         self.native_exchange(5500)
-        self.call(self.a,1714,5500,45476,1,15)
-        self.assertEqual(balance(self.a), 0)
-        self.assertEqual(sum(i['amount'] for i in self.a.progression.snapshot()['items'] if i['type']==45476), 15)
+        self.assertIn(98, [mid(p) for p in self.call(self.a,1714,5500,45476,1,2)])
+        self.call(self.a,1714,5500,45476,1,1)
+        self.assertEqual(balance(self.a), 5)
+        self.assertEqual(sum(i['amount'] for i in self.a.progression.snapshot()['items'] if i['type']==45476), 1)
+
+    def test_wulin_round_grants_hongyi_once_and_can_exchange_the_earned_tokens(self):
+        from native946_daily_content import HONGYI_TOKEN_TYPE, TOKEN_PAGE
+        from native946_npc_quests import HONGYI_REWARD_REF
+
+        self.accept_sanjie(6)
+        follower = self.b.progression
+        with follower.transaction() as db:
+            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',
+                           [(follower.cid, HONGYI_TOKEN_TYPE, TOKEN_PAGE, slot, 9999 if slot < 24 else 9979)
+                            for slot in range(1,25)])
+
+        def balance(game):
+            return sum(i['amount'] for i in game.progression.snapshot()['items']
+                       if i['type']==HONGYI_TOKEN_TYPE and i['page']==TOKEN_PAGE)
+
+        full = balance(self.b)
+        for stage, npc in enumerate((4125,4126,4127,4128,4129),1):
+            task = Quests(self.a).active('sanjie')
+            self.assertEqual((task['branch'],task['ring'],task['npc']), (15,stage,npc))
+            self.position(self.b,task['scene'],task['x'],task['y'])
+            self.assertEqual(self.open_npc(task['scene'],npc)[0], '任务： [武林盟主]')
+            self.choose(npc,1)
+            battle = self.a._wild_battle
+            self.assertIs(battle,self.b._wild_battle)
+            for enemy in battle.enemies():
+                enemy.update(hp=1,hpmax=1,initiative=-10)
+            self.fight(battle)
+            self.assertEqual((balance(self.a),balance(self.b)), (60,full+20) if stage==5 else (0,full))
+            self.svc.drain(self.a)
+            self.choose(npc,1)
+
+        self.assertTrue(all(Quests(game).active('sanjie') is None for game in self.games))
+        self.assertEqual(self.points(), 6)
+        with follower.transaction() as db:
+            battle.state['settled'] = False
+            battle.settle(db, True)
+            self.assertEqual(Quests(self.b).pending_text(db).split('、').count('鸿义令×40'), 1)
+            db.execute('DELETE FROM inventory WHERE character_id=? AND type=? AND page=? AND slot=24',
+                       (follower.cid,HONGYI_TOKEN_TYPE,TOKEN_PAGE))
+        self.assertEqual(balance(self.a),60)
+        with follower.transaction(write=False) as db:
+            receipt = db.execute('SELECT drops,rule_version FROM native_npc_quest_rewards '
+                                 'WHERE task_id=? AND character_id=?',(task['id'],follower.cid)).fetchone()
+            self.assertEqual(json.loads(receipt['drops'])[str(HONGYI_REWARD_REF)],60)
+            self.assertEqual(receipt['rule_version'],'sanjie-wulin-hongyi-local-v1')
+
+        self.a,self.b = self.b,self.a
+        self.svc.drain(self.a)
+        self.open_npc(2001,4102)
+        options = menu(next(p for p in self.choose(4102,2) if mid(p)==1025))[1]
+        packets = self.inventory_packets(self.choose(4102,options.index('领取暂存任务奖励')+1))
+        self.assertTrue(any(row['type']==HONGYI_TOKEN_TYPE and row['page']==TOKEN_PAGE and row['amount']==40
+                            for row in packets.values()))
+        self.a,self.b = self.b,self.a
+
+        self.svc.drain(self.a)
+        replies, offers = self.native_exchange(5500)
+        self.assertEqual((offers[45226]['ptype'],offers[45226]['pcount']),(HONGYI_TOKEN_TYPE,60))
+        self.assertIn(60,[row['amount'] for row in self.inventory_packets(replies).values()
+                          if row['type']==HONGYI_TOKEN_TYPE and row['page']==TOKEN_PAGE])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45226,1,2)])
+        self.assertIn(786,[mid(p) for p in self.call(self.a,1714,5500,45226,1,1)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45226,1,1)])
+        self.assertEqual(balance(self.a),0)
+        self.assertEqual(sum(i['amount'] for i in self.a.progression.snapshot()['items'] if i['type']==45226),1)
 
     def test_sanjie_exchange_uses_configured_offers_and_debits_once(self):
         from native946_daily_content import EXCHANGE, TOKEN_PAGE, TOKEN_TYPE, TOKEN_VIEW_ID
@@ -247,52 +447,51 @@ class DailyContentTests(unittest.TestCase):
         self.assertEqual(self.open_npc(2006,4220)[-1],'离开')
         replies, offers = self.native_exchange(4101)
         self.assertTrue(set(offers)<=set(EXCHANGE['npcs']['2001:4101']))
-        self.assertEqual([offers[6029][field] for field in ('token','needitem','needsumm','summ_rei','summ_grade')],
-                         [33,-1,-1,-1,-1])
-        balance=MessageReader(next(p for p in replies if mid(p)==1698)[3:])
-        self.assertEqual([balance.integer() for _ in range(4)], [4101,2,2000,9999])
+        self.assertEqual([offers[11784][field] for field in ('token','needitem','needsumm','summ_rei','summ_grade')],
+                         [420,-1,-1,-1,-1])
+        balance=MessageReader(next(p for p in replies if mid(p)==1685)[3:])
+        self.assertEqual([balance.integer() for _ in range(4)], [4101,3,2000,3300])
         balance.finish()
-        self.assertIn(786,[mid(p) for p in self.call(self.a,1708,4101,6029,1,-1,-1)])
-        self.assertIn(98,[mid(p) for p in self.call(self.a,1708,4101,6029,1,-1,-1)])
-        self.assertEqual(self.points(),1967)
-        self.assertTrue(any(i['type']==6029 for i in self.a.progression.snapshot()['items']))
+        self.assertIn(786,[mid(p) for p in self.call(self.a,1705,4101,11784,1,-1,-1)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1705,4101,11784,1,-1,-1)])
+        self.assertEqual(self.points(),1580)
+        self.assertTrue(any(i['type']==11784 for i in self.a.progression.snapshot()['items']))
 
         replies, offers = self.native_exchange(5500)
-        self.assertEqual(set(offers),{6021,8611,40037,40038,40039,40040,45476})
-        self.assertEqual([offers[8611][field] for field in ('pcount','ptype','cate')],[160,TOKEN_TYPE,1])
+        self.assertEqual(list(offers), [6279,45212,45213,45476,45301,6694,6693,6628,6629,6630,6631,6654,45226,8774,
+                                        *range(40053,40065), *range(3201,3214),3218,3220,3221,3223,
+                                        *range(40193,40199), *range(40285,40291)])
+        self.assertEqual([offers[45212][field] for field in ('pcount','ptype','cate')],[500,TOKEN_TYPE,1])
         token=self.inventory_packets(replies)[TOKEN_VIEW_ID]
         self.assertEqual((token['type'],token['page'],token['amount'],token['can_trade']),
-                         (TOKEN_TYPE,TOKEN_PAGE,1967,0))
-        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,2,2)])
+                         (TOKEN_TYPE,TOKEN_PAGE,1580,0))
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45212,2,2)])
         self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,6029,1,1)])
-        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,1,13)])
-        self.assertEqual(self.points(),1967)
-        replies=self.call(self.a,1714,5500,8611,1,2)
-        self.assertEqual(self.inventory_packets(replies)[TOKEN_VIEW_ID]['amount'],1647)
-        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,1,2)])
-        self.assertEqual(self.points(),1647)
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45212,1,4)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45212,1,100)])
+        self.assertEqual(self.points(),1580)
+        replies=self.call(self.a,1714,5500,45212,1,2)
+        self.assertEqual(self.inventory_packets(replies)[TOKEN_VIEW_ID]['amount'],580)
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45212,1,2)])
+        self.assertEqual(self.points(),580)
         items=self.a.progression.snapshot()['items']
-        self.assertEqual(sum(i['amount'] for i in items if i['type']==8611),2)
+        self.assertEqual(sum(i['amount'] for i in items if i['type']==45212),2)
         self.assertFalse(any(i['type']==TOKEN_TYPE for i in items))
 
-        self.set_points(160)
+        self.set_points(500)
         self.native_exchange(5500)
-        self.assertIn(780,[mid(p) for p in self.call(self.a,1714,5500,8611,1,1)])
+        self.assertIn(780,[mid(p) for p in self.call(self.a,1714,5500,45212,1,1)])
         self.assertEqual(self.points(),0)
 
     def test_native_exchange_equipment_uses_the_current_role_and_persists_stats(self):
         from native946_characters import ROLES
-        from native946_daily_content import EXCHANGE, ITEMS, exchange_goods
+        from native946_daily_content import LUYI, exchange_goods
 
         weapons = set(range(19559, 19583))
-        offered = set()
         for role_id, role in ROLES.items():
-            kinds = weapons.intersection(exchange_goods(2001, 5500, dict(role, role_id=int(role_id))))
-            self.assertLessEqual(len(kinds), 1)
-            for kind in kinds:
-                self.assertIn(f"【装备角色】{role['name']}#", ITEMS[str(kind)]['desc'])
-            offered.update(kinds)
-        self.assertEqual(offered, weapons)
+            kinds = exchange_goods(2001, 5500, dict(role, role_id=int(role_id)))
+            self.assertEqual(len(kinds), 55)
+            self.assertFalse(weapons.intersection(kinds))
 
         role_id = next(int(kind) for kind, row in ROLES.items() if row['name'] == '朱邪铁勒')
         actor = self.characters.create('daily0', '上品测试', role_id)
@@ -302,27 +501,27 @@ class DailyContentTests(unittest.TestCase):
         self.set_points(6000)
         _, offers = self.native_exchange(4101)
         self.assertTrue(set(range(19541, 19550)) <= offers.keys())
-        self.assertEqual(offers[19541]['token'], 2200)
-        self.assertIn(786, [mid(p) for p in self.call(self.a, 1708, 4101, 19541, 1, -1, -1)])
+        self.assertEqual(len(offers), 149)
+        self.assertNotIn(20534, offers)
+        self.assertEqual(offers[19541]['token'], 3600)
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1705, 4101, 19541, 2, -1, -1)])
+        self.assertEqual(self.points(), 6000)
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1705, 4101, 11998, 1, -1, -1)])
         _, offers = self.native_exchange(5500)
-        self.assertEqual(weapons.intersection(offers), {19567})
-        self.assertEqual(offers[19567]['pcount'], 2500)
-        self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 19559, 1, 1)])
-        self.assertEqual(self.points(), 3800)
-        self.assertIn(786, [mid(p) for p in self.call(self.a, 1714, 5500, 19567, 1, 1)])
-        self.assertEqual(self.points(), 1300)
+        self.assertFalse(weapons.intersection(offers))
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 19567, 1, 1)])
+        self.assertEqual(self.points(), 4740)
         state = p.snapshot()
-        for kind, slot in ((19541, 2), (19567, 4)):
-            item = next(item for item in state['items'] if item['type'] == kind)
-            iid = item['id']
-            instance = state['equipment'][iid]
-            self.assertEqual((instance['grade'], instance['slot'], instance['rule_version']),
-                             (12, slot, EXCHANGE['version']))
-            self.assertEqual(instance['requirements']['level_exempt'], '2转')
-            self.assertTrue(instance['properties'])
-            self.call(self.a, 803, item['page'], item['slot'], state['equipment_page'], slot)
-            equipped = next(row for row in p.snapshot()['items'] if row['id'] == iid)
-            self.assertEqual((equipped['page'], equipped['slot']), (state['equipment_page'], slot))
+        item = next(item for item in state['items'] if item['type'] == 11998)
+        iid = item['id']
+        instance = state['equipment'][iid]
+        self.assertEqual((instance['grade'], instance['slot'], instance['rule_version']),
+                         (11, 3, LUYI['version']))
+        self.assertEqual(instance['properties'], {'抗风法':142})
+        self.assertEqual(instance['requirements']['level'], 110)
+        self.call(self.a, 803, item['page'], item['slot'], state['equipment_page'], 3)
+        equipped = next(row for row in p.snapshot()['items'] if row['id'] == iid)
+        self.assertEqual((equipped['page'], equipped['slot']), (state['equipment_page'], 3))
 
     def test_advanced_exchange_spends_owned_task_tokens_atomically(self):
         from native946_daily_content import TOKEN_PAGE
@@ -333,15 +532,15 @@ class DailyContentTests(unittest.TestCase):
             def seed(page, slot, amount):
                 return db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,8774,?,?,?)',
                                   (p.cid,page,slot,amount)).lastrowid
-            first = seed(TOKEN_PAGE, 1, 2)
-            second = seed(TOKEN_PAGE, 2, 3)
-            locked = seed(TOKEN_PAGE, 3, 2)
+            first = seed(TOKEN_PAGE, 1, 20)
+            second = seed(TOKEN_PAGE, 2, 30)
+            locked = seed(TOKEN_PAGE, 3, 20)
             db.execute("INSERT INTO native_object_locks VALUES(?,'item',?,1,0)", (p.cid,locked))
             foreign_page = seed(2, 20, 9)
         replies, offers = self.native_exchange(5500)
-        self.assertEqual((offers[45476]['ptype'], offers[45476]['pcount']), (8774,1))
+        self.assertEqual((offers[45476]['ptype'], offers[45476]['pcount']), (8774,10))
         tokens = self.inventory_packets(replies)
-        self.assertEqual((tokens[first]['type'], tokens[first]['page'], tokens[first]['amount']), (8774, TOKEN_PAGE, 2))
+        self.assertEqual((tokens[first]['type'], tokens[first]['page'], tokens[first]['amount']), (8774, TOKEN_PAGE, 20))
         with patch('native946_inventory_features.give', side_effect=ValueError('背包已满')):
             self.assertIn(98,[mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 4)])
         self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 6)])
@@ -350,10 +549,39 @@ class DailyContentTests(unittest.TestCase):
         self.assertEqual(self.points(), 10000)
         items = p.snapshot()['items']
         balances = {i['id']:i['amount'] for i in items if i['type']==8774}
-        self.assertEqual(balances, {second:1, locked:2})
+        self.assertEqual(balances, {second:10, locked:20})
         with p.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT amount FROM inventory WHERE id=?', (foreign_page,)).fetchone()[0], 9)
         self.assertEqual(sum(i['amount'] for i in items if i['type']==45476), 4)
+
+    def test_lvfeng_hongyi_exchange_shows_task_balance_and_preserves_award_details(self):
+        from native946_daily_content import TOKEN_PAGE
+
+        p = self.a.progression
+        with p.transaction() as db:
+            token = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,8775,?,1,1000)',
+                               (p.cid,TOKEN_PAGE)).lastrowid
+        replies, offers = self.native_exchange(5500)
+        self.assertEqual(self.inventory_packets(replies)[token]['amount'],1000)
+        self.assertEqual((offers[8774]['ptype'],offers[8774]['pcount']), (8775,1))
+        self.assertIn(786, [mid(p) for p in self.call(self.a,1714,5500,8774,1,5)])
+        self.assertTrue(any(i['type']==8774 and i['page']==TOKEN_PAGE and i['amount']==5
+                            for i in p.snapshot()['items']))
+
+        _, offers = self.native_exchange(5500)
+        offer = offers[40287]
+        self.assertEqual((offer['ptype'],offer['pcount']), (8775,800))
+        tooltip = '速度+2 致命几率+1.5% 抗瞬杀程度+1.0%'.encode('gb18030')
+        preview, = self.call(self.a,808,offer['id'],0)
+        self.assertIn(tooltip, preview)
+        with patch('native946_inventory_features.give', side_effect=ValueError('背包已满')):
+            self.assertIn(98, [mid(r) for r in self.call(self.a,1714,5500,40287,1,1)])
+        self.assertEqual(next(i['amount'] for i in p.snapshot()['items'] if i['id']==token),995)
+        self.assertIn(786, [mid(r) for r in self.call(self.a,1714,5500,40287,1,1)])
+        self.assertIn(98, [mid(r) for r in self.call(self.a,1714,5500,40287,1,1)])
+        items = {i['type']:i for i in p.snapshot()['items']}
+        self.assertEqual(items[8775]['amount'],195)
+        self.assertIn(tooltip, p.item_description(items[40287]['id']))
 
     def test_unverified_exchange_is_closed_and_owned_super_map_still_digs(self):
         from native946_inventory_features import give
@@ -408,36 +636,347 @@ class DailyContentTests(unittest.TestCase):
         self.assertEqual(self.points(), 2000)
         self.assertNotIn(11685, [i['type'] for i in self.a.progression.snapshot()['items']])
 
-    def test_sanjie_exchange_rolls_back_for_full_equipment_bag(self):
-        from native946_daily_content import EXCHANGE
+    def test_sanjie_offer_tooltips_use_the_catalog_and_the_purchased_gear_can_be_worn(self):
+        self.a = NativeGameplay(self.characters.create('daily0', '兑换预览', 113), self.characters, lambda: ())
+        self.set_points(6000)
+        p = self.a.progression
+        owned = p.snapshot()['items'][0]['id']
+        owned_tip = self.call(self.a, 808, owned, 0)
+        self.assertEqual([mid(reply) for reply in owned_tip], [791])
+        _, offers = self.native_exchange(4101)
+        self.assertEqual(self.call(self.a, 808, owned, 0), owned_tip)
+        self.assertTrue(all(row['id'] < 0 for row in offers.values()))
+        self.assertEqual(len({row['id'] for row in offers.values()}), len(offers))
 
+        for kind, prop, value in ((11784, '抗风法', '126'), (11786, '抗致命', '22.5%'), (11787, '抗封印', '9')):
+            offer_id = offers[kind]['id']
+            for request in (806, 808):
+                reply, = self.call(self.a, request, offer_id, 0)
+                self.assertEqual(mid(reply), 791)
+                reader = MessageReader(reply[3:])
+                self.assertEqual(reader.integer(), offer_id)
+                desc = reader.string().decode('gb18030')
+                self.assertIn('#G套装:#n#r#c808080[', desc)
+                self.assertIn(f'#Y{prop}+{value}#r', desc)
+                self.assertIn('#W【敏捷需求】139', desc)
+                self.assertIn('#W【等级需求】110', desc)
+                self.assertIn('#R不能装备：', desc)
+                self.assertNotIn('【装备角色】', desc)
+                self.assertLess(desc.index('【等级需求】'), desc.index('【敏捷需求】'))
+                self.assertLess(desc.index(f'#Y{prop}'), desc.index('#R不能装备：'))
+                record, score, lingqi, index = (reader.integer() for _ in range(4))
+                self.assertEqual((record, lingqi, index), (0, -1, -1))
+                self.assertGreater(score, 0)
+                self.assertEqual(reader.take(1)[0], int(request == 808))
+                comparison = reader.string().decode('gb18030')
+                if request == 808:
+                    self.assertIn('#R等级不足', comparison)
+                    self.assertIn('【敏捷需求】139', comparison)
+                    self.assertIn(f'#Y{prop}#G+{value}', comparison)
+                else:
+                    self.assertFalse(comparison)
+                self.assertEqual((reader.integer(), reader.take(1), reader.integer()), (0, b'\0', -1))
+            self.assertEqual(self.points(), 6000)
+
+        _, advanced = self.native_exchange(5500)
+        self.assertEqual(self.call(self.a, 808, offers[11784]['id'], 0), ())
+        active_offer = next(iter(advanced.values()))
+        reply, = self.call(self.a, 808, active_offer['id'], 0)
+        self.assertEqual(mid(reply), 791)
+        self.assertEqual(MessageReader(reply[3:]).integer(), active_offer['id'])
+        self.assertEqual(self.points(), 6000)
+
+        self.native_exchange(4101)
+        self.assertIn(786, [mid(reply) for reply in self.call(self.a, 1705, 4101, 11786, 1, -1, -1)])
+        state = p.snapshot()
+        item = next(row for row in state['items'] if row['type'] == 11786)
+        move = (item['page'], item['slot'], state['equipment_page'], 8)
+        self.assertIn(98, [mid(reply) for reply in self.call(self.a, 803, *move)])
+        self.buff(self.a)
+        with p.transaction() as db:
+            db.execute('UPDATE progression SET speed=150 WHERE character_id=?', (p.cid,))
+        self.assertNotIn(98, [mid(reply) for reply in self.call(self.a, 807, 0, item['id'])])
+        worn = next(row for row in p.snapshot()['items'] if row['id'] == item['id'])
+        self.assertEqual((worn['page'], worn['slot']), (state['equipment_page'], 8))
+        self.assertEqual(self.points(), 5160)
+
+    def test_sanjie_preview_projects_replacing_current_weapon_without_writing(self):
+        self.buff(self.a)
+        self.set_points(1000)
+        p = self.a.progression
+        self.native_exchange(4101)
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1705, 4101, 20534, 1, -1, -1)])
+        old = next(row for row in p.snapshot()['items'] if row['type'] == 20534)
+        self.assertNotIn(98, [mid(p) for p in self.call(self.a, 807, 0, old['id'])])
+        _, offers = self.native_exchange(4101)
+        before = p.snapshot()
+        reply, = self.call(self.a, 808, offers[20541]['id'], 0)
+        reader = MessageReader(reply[3:])
+        reader.integer()
+        desc = reader.string().decode('gb18030')
+        self.assertIn('#Y攻击+700 #Y加强消融+42', desc)
+        self.assertIn('#cFF6600【染色】#r#cFF6600　一帆风顺', desc)
+        for _ in range(4):
+            reader.integer()
+        self.assertEqual(reader.take(1), b'\1')
+        delta = reader.string().decode('gb18030')
+        for entry in ('#Y攻击#G+350', '#Y狂暴几率#R-8.0%', '#Y加强消融#G+42'):
+            self.assertIn(entry, delta)
+        self.assertEqual(before['items'], p.snapshot()['items'])
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1705, 4101, 20541, 1, -1, -1)])
+        item = next(row for row in p.snapshot()['items'] if row['type'] == 20541)
+        self.assertNotIn(98, [mid(p) for p in self.call(self.a, 807, 0, item['id'])])
+        self.assertEqual(p.snapshot()['attack'] - before['attack'], 350)
+
+    def test_sanjie_current_ordinary_suit_preview_and_settlement_agree(self):
+        self.set_points(2000)
+        self.buff(self.a)
+        p = self.a.progression
+        with p.transaction() as db:
+            db.execute('UPDATE progression SET speed=150 WHERE character_id=?', (p.cid,))
+        for count, kind in enumerate((11784, 11786), 1):
+            _, offers = self.native_exchange(4101)
+            self.assertIn(786, [mid(reply) for reply in self.call(self.a, 1705, 4101, kind, 1, -1, -1)])
+            state = p.snapshot()
+            row = next(item for item in state['items'] if item['type']==kind)
+            self.assertNotIn(98, [mid(reply) for reply in self.call(self.a, 807, 0, row['id'])])
+            color = '#c00FFFF' if count == 2 else '#c808080'
+            effect = (color+'[2]抗毒伤害+135').encode('gb18030')
+            self.assertIn(effect, self.call(self.a, 808, row['id'], 0)[0])
+            _, offers = self.native_exchange(4101)
+            self.assertIn(effect, self.call(self.a, 808, offers[kind]['id'], 0)[0])
+            self.assertEqual(p.snapshot()['cultivation'].get('EquipRePoisonDamage', 0), 135 if count == 2 else 0)
+        self.assertEqual(self.points(), 740)
+
+    def test_sanjie_peach_uses_the_ordinary_spell_limit_and_keeps_unusable_items(self):
+        from native946_inventory_features import give
+
+        self.a = NativeGameplay(self.characters.create('daily0', '蟠桃验收', 113), self.characters, lambda: ())
+        p = self.a.progression
+        with p.transaction() as db:
+            give(db, p, 6029, 3)
+        peaches = next(row for row in p.snapshot()['items'] if row['type'] == 6029)
+        self.assertEqual(peaches['amount'], 3)
+        with p.transaction() as db:
+            db.execute('DELETE FROM learned_skills WHERE character_id=?', (p.cid,))
+            db.execute('INSERT INTO learned_skills VALUES(?,21,100)', (p.cid,))
+        self.call(self.a, 807, 0, peaches['id'])
+        self.assertEqual(p.snapshot()['skills'][21], 166)
+        with p.transaction() as db:
+            db.execute('UPDATE learned_skills SET rank=9990 WHERE character_id=? AND skill_id=21', (p.cid,))
+        self.call(self.a, 807, 0, peaches['id'])
+        state = p.snapshot()
+        self.assertEqual(state['skills'][21], 10000)
+        self.assertEqual(next(row for row in state['items'] if row['id']==peaches['id'])['amount'], 1)
+        self.call(self.a, 807, 0, peaches['id'])
+        self.assertEqual(next(row for row in p.snapshot()['items'] if row['id']==peaches['id'])['amount'], 1)
+
+    def test_sanjie_exchange_rolls_back_for_full_equipment_bag(self):
         actor=self.characters.create('daily0','装备测试',113)
         self.a=NativeGameplay(actor,self.characters,lambda:())
         self.set_points(2000)
         _, offers=self.native_exchange(4101)
-        item=next(kind for kind in offers if EXCHANGE['goods'][str(kind)].get('equipment'))
+        item=11784
+        self.assertEqual(offers[item]['token'],420)
         self.assertNotIn(11740,offers)
         self.assertNotIn(11630,offers)
         with patch.object(self.a.progression,'free_bag_slot',side_effect=ValueError('背包已满')):
-            self.assertIn(98,[mid(p) for p in self.call(self.a,1708,4101,item,1,-1,-1)])
+            self.assertIn(98,[mid(p) for p in self.call(self.a,1705,4101,item,1,-1,-1)])
         self.assertEqual(self.points(),2000)
-        self.assertIn(786,[mid(p) for p in self.call(self.a,1708,4101,item,1,-1,-1)])
-        self.assertEqual(self.points(),100)
+        self.assertIn(786,[mid(p) for p in self.call(self.a,1705,4101,item,1,-1,-1)])
+        self.assertEqual(self.points(),1580)
         with self.a.progression.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT grade FROM native_equipment e JOIN inventory i ON i.id=e.item_id '
-                                        'WHERE e.character_id=? AND i.type=?',(self.a.progression.cid,item)).fetchone()[0],11)
+                                        'WHERE e.character_id=? AND i.type=?',(self.a.progression.cid,item)).fetchone()[0],10)
+
+    def test_saved_sanjie_suit_counts_active_worn_slots_and_keeps_thresholds(self):
+        self.a = NativeGameplay(self.characters.create('daily0','套装测试',113), self.characters, lambda: ())
+        self.buff(self.a)
+        p = self.a.progression
+        equipment = ((11055, 1), (11056, 10), (11057, 3), (11058, 2), (11059, 5), (11062, 4))
+        baseline = p.snapshot()
+        for count, (kind, slot) in enumerate(equipment, 1):
+            item = self.give_saved_sanjie_equipment(kind)
+            state = p.snapshot()
+            gear = state['equipment'][item['id']]
+            self.assertEqual((gear['slot'], gear['requirements']['sanjie_suit']), (slot, 300))
+            if count == 1:
+                self.assertEqual(gear['properties'], {'命中':84, '致命几率':4})
+                tooltip = MessageReader(p.item_description(item['id'])[3:])
+                self.assertEqual(tooltip.integer(), item['id'])
+                self.assertIn('#c808080[6]致命几率+25.0%', tooltip.string().decode('gb18030'))
+            self.call(self.a, 803, item['page'], item['slot'], state['equipment_page'], slot)
+            worn = p.snapshot()
+            self.assertEqual(worn['cor'] - baseline['cor'], 20 if count >= 2 else 0)
+            if count == 6:
+                self.assertEqual(worn['cultivation']['FatalRate'] - baseline['cultivation'].get('FatalRate',0), 400)
+                self.assertEqual(worn['attack'] - baseline['attack'], 450)
+        with p.transaction() as db:
+            db.execute('UPDATE native_equipment SET durability=0 WHERE item_id=?', (item['id'],))
+        p._cached_snapshot = None
+        self.assertEqual(p.snapshot()['cultivation']['FatalRate'] - baseline['cultivation'].get('FatalRate',0), 70)
+        self.assertEqual(p.snapshot()['attack'] - baseline['attack'], 150)
+
+    def test_saved_sanjie_recovered_strength_suits_match_tooltip_and_combat(self):
+        from random import Random
+        from native946_book_combat import physical_value, roll
+        from native946_gameplay import ENEMY_ID
+        from native946_inventory import activate
+        from native946_role_battle import solo_fighters
+
+        cases = (
+            (113, 303, (11147, 11148, 11149, 11152), 170, 450, 150, 0),
+            (211, 205, (11183, 11184, 11185, 11186), 180, 500, 100, 32),
+        )
+        for role, suit, kinds, helmet_defense, weapon_attack, suit_defense, suit_hit in cases:
+            with self.subTest(suit=suit):
+                self.a = NativeGameplay(self.characters.create('daily0', f'套装核对{suit}', role), self.characters, lambda: ())
+                self.buff(self.a)
+                p = self.a.progression
+                baseline = p.snapshot()
+                lines = [(2, '攻击+350')]
+                if suit_hit:
+                    lines.append((3, f'命中+{suit_hit}'))
+                lines.extend(((3, f'防御+{suit_defense}'), (4, '狂暴几率+20.0%')))
+
+                def tiers(item_id, pieces):
+                    reply, = self.call(self.a, 808, item_id, 0)
+                    self.assertEqual(mid(reply), 791)
+                    wire = MessageReader(reply[3:])
+                    self.assertEqual(wire.integer(), item_id)
+                    text = wire.string().decode('gb18030')
+                    props = [row.removesuffix('#n') for row in text.split('#r')
+                             if row.startswith(('#c00FFFF[', '#c808080['))]
+                    self.assertEqual(props, [f'{"#c00FFFF" if pieces >= count else "#c808080"}[{count}]{stat}'
+                                             for count, stat in lines])
+
+                for count, (kind, slot) in enumerate(zip(kinds, (1, 3, 5, 4)), 1):
+                    item = self.give_saved_sanjie_equipment(kind, with_suit=count != 2)
+                    state = p.snapshot()
+                    instance = state['equipment'][item['id']]
+                    self.assertEqual(instance['requirements']['sanjie_suit'], suit)
+                    tiers(item['id'], count - 1)
+                    page = state['equipment_page']
+                    self.assertNotIn(98, [mid(reply) for reply in self.call(self.a, 803, item['page'], item['slot'], page, slot)])
+                    tiers(item['id'], count)
+
+                    worn = p.snapshot()
+                    self.assertEqual(worn['attack'] - baseline['attack'], (350 if count >= 2 else 0)
+                                     + (weapon_attack if count == 4 else 0))
+                    self.assertEqual(worn['defense'] - baseline['defense'], helmet_defense
+                                     + (480 if count >= 2 else 0) + (suit_defense if count >= 3 else 0))
+                    self.assertEqual(worn['cultivation']['AttValue'] - baseline['cultivation'].get('AttValue', 0),
+                                     108 + (suit_hit if count >= 3 else 0))
+                    self.assertEqual(worn['cultivation']['CruelRate'] - baseline['cultivation'].get('CruelRate', 0),
+                                     (50, 150, 150, 450)[count - 1])
+
+                self.a.begin_battle()
+                fighters = solo_fighters(self.a)
+                hero, enemy = fighters[p.cid], fighters[ENEMY_ID]
+                self.assertEqual(physical_value(hero, 'cruel'), 45)
+                self.assertEqual(physical_value(hero, 'hit'), 108 + suit_hit)
+                rng = Random(1)
+                with patch.object(rng, 'randint', side_effect=(1, 45, 1, 46)):
+                    crit = roll(hero, enemy, rng)
+                    normal = roll(hero, enemy, rng)
+                self.assertNotEqual(crit['effect'], 0)
+                self.assertEqual(normal, dict(damage=worn['attack'], miss=False, effect=0))
+                self.a.battle = None
+                activate(p, 3)
+                tiers(item['id'], 0)
+                self.assertEqual(p.snapshot()['attack'], baseline['attack'])
+                activate(p, page)
+                tiers(item['id'], 4)
+                with p.transaction() as db:
+                    db.execute('UPDATE native_equipment SET durability=0 WHERE item_id=?', (item['id'],))
+                p._cached_snapshot = None
+                tiers(item['id'], 3)
+                self.assertEqual(p.snapshot()['cultivation']['CruelRate'], 150)
+                self.assertNotIn(98, [mid(reply) for reply in self.call(self.a, 803, page, 5, 8, -1)])
+                tiers(item['id'], 2)
+                self.assertEqual(p.snapshot()['defense'] - baseline['defense'], helmet_defense + 480)
+
+    def test_sanjie_proc_sets_use_worn_thresholds(self):
+        from native946_daily_content import SANJIE_EQUIPMENT
+        from native946_equipment import bonuses, description
+
+        expected = {
+            101: (2, 'SubThunderRate', 300), 115: (2, 'SubFireRate', 300),
+            202: (2, 'SubThunderRate', 300), 224: (2, 'SubFireRate', 300),
+            210: (2, 'SubFireRate', 383), 211: (2, 'SubWindRate', 383),
+            215: (3, 'SubFireRate', 480),
+        }
+        for suit, (count, attribute, amount) in expected.items():
+            with self.subTest(suit=suit):
+                slots = {}
+                for kind in SANJIE_EQUIPMENT['types']:
+                    profile = SANJIE_EQUIPMENT['goods'][str(kind)]['equipment']
+                    if profile.get('sanjie_suit') == suit:
+                        slots.setdefault(profile['slot'], profile)
+                instances = {
+                    slot: dict(profile, requirements=profile, properties={})
+                    for slot, profile in list(slots.items())[:count]
+                }
+                items = [{'id':slot,'page':1} for slot in instances]
+                self.assertEqual(bonuses(items,instances)[2][attribute],amount)
+                self.assertNotIn(attribute,bonuses(items[:-1],instances)[2])
+                self.assertNotIn('（待核）',description(next(iter(instances.values()))))
+
+        self.a = NativeGameplay(self.characters.create('daily0','附法测试',711),self.characters,lambda:())
+        self.buff(self.a)
+        p = self.a.progression
+        for count, (kind, slot) in enumerate(((19793,1),(19795,10)),1):
+            item = self.give_saved_sanjie_equipment(kind)
+            state = p.snapshot()
+            self.call(self.a,803,item['page'],item['slot'],state['equipment_page'],slot)
+            self.assertEqual(p.snapshot()['cultivation'].get('SubThunderRate',0),300 if count==2 else 0)
+
+    def test_sanjie_dragon_spirit_adds_water_limit_only_when_six_pieces_are_worn(self):
+        self.a = NativeGameplay(self.characters.create('daily0', '龙族之灵测试', 314), self.characters, lambda: ())
+        self.buff(self.a)
+        p = self.a.progression
+        pieces = (11762, 11764, 18449, 11771, 11763, 11772)
+        label = '加强水上限+51点'
+        inactive = ('#c808080[6]' + label).encode('gb18030')
+        for count, kind in enumerate(pieces, 1):
+            item = self.give_saved_sanjie_equipment(kind)
+            snapshot = p.snapshot()
+            self.assertIn(inactive, self.call(self.a, 808, item['id'], 0)[0])
+            self.assertEqual(snapshot['cultivation'].get('EquipWaterHpLimit', 0), 0)
+            slot = snapshot['equipment'][item['id']]['slot']
+            self.call(self.a, 803, item['page'], item['slot'], snapshot['equipment_page'], slot)
+            expected = 51 if count == 6 else 0
+            self.assertEqual(p.snapshot()['cultivation'].get('EquipWaterHpLimit', 0), expected)
+        tip, = self.call(self.a, 808, item['id'], 0)
+        self.assertIn(('#c00FFFF[6]' + label).encode('gb18030'), tip)
+        self.assertNotIn(inactive, tip)
+        self.assertNotIn('（待核）'.encode('gb18030'), tip)
+        with p.transaction() as db:
+            db.execute('UPDATE native_equipment SET durability=0 WHERE item_id=?', (item['id'],))
+        p._cached_snapshot = None
+        self.assertEqual(p.snapshot()['cultivation'].get('EquipWaterHpLimit', 0), 0)
 
     def test_lotus_eight_rings_advance_and_charge_at_each_acceptance(self):
         p=self.a.progression
         self.buff(self.a)
-        self.set_points(80)
         with p.transaction() as db:
             db.execute('INSERT INTO cultivation_state(character_id,rebirth) VALUES(?,2) '
                        'ON CONFLICT(character_id) DO UPDATE SET rebirth=2',(p.cid,))
+        self.set_points(9)
+        accept_label = '我要接莲花洞差事（上交10个三界令）'
+        choices = self.open_npc(2221, 4544)
+        denied = self.choose(4544, choices.index(accept_label) + 1)
+        self.assertTrue(any(mid(reply) == 98 and '领取差事需要10枚三界令'.encode('gb18030') in reply
+                            for reply in denied))
+        self.assertIsNone(Quests(self.a).active('lotus'))
+        self.assertEqual(self.points(), 9)
+
+        self.set_points(80)
         expected=(4551,4561,4561,4581,4559,4552,4576,4564)
         for ring,nid in enumerate(expected,1):
-            self.open_npc(2221,4544)
-            self.choose(4544,1)
+            choices = self.open_npc(2221, 4544)
+            accepted = self.choose(4544, choices.index(accept_label) + 1)
+            self.assertIn(1183, [mid(reply) for reply in accepted])
             task=Quests(self.a).active('lotus')
             self.assertEqual((task['ring'],task['npc']),(ring,nid))
             choice=self.open_npc(task['scene'],nid)[0]

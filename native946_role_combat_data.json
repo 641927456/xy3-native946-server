@@ -19360,6 +19360,20 @@
     47968
   ],
   "local_rules": {
+    "water_hp_limit": {
+      "base_percent": 35,
+      "base_source": "经典版 3.0.921 的减伤后水法伤害",
+      "equipment_stat": "EquipWaterHpLimit",
+      "equipment_source": "用户指定的本机规则。装备点数乘 946 原生计算器的血法加点倍率，作为独立加项，最后一并向下取整。"
+    },
+    "sanjie_attached_spell": {
+      "source": "阿飞参考实现 Script/Fight/FightControl.lua 取角色附法伤害",
+      "max_mana_percent": 30
+    },
+    "hero_counter": {
+      "source": "用户指定的本机规则。每次敌方普攻实际扣血后按人物反击几率判定，成功反击一击。每回合次数取装备等加成合计并沿用 946 抗性面板的上限。",
+      "maximum_per_round": 1
+    },
     "niudao_xiaoshi": {
       "source": "local_fit:947_trial_creation_and_level_72_panels_947_tianjie_levels_13_16_19_20",
       "damage_multiplier_per_mille": 1400,

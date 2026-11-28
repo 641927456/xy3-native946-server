@@ -8,6 +8,572 @@
     "award_type": 2,
     "award_data": "11@31&11@200,12@31&11@200,21@91&101@200,22@91&81@200,31@51&71@200,32@51&71@200,71@6100&6107@200,72@6100&6107@200"
   },
+  "transform_levels": {
+    "2449801": {
+      "name": "七十二变（一）",
+      "mini_desc": "七十二变达到8级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47246@1"
+    },
+    "2449802": {
+      "name": "七十二变（二）",
+      "mini_desc": "七十二变达到16级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47263@1"
+    },
+    "2449803": {
+      "name": "七十二变（三）",
+      "mini_desc": "七十二变达到24级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47282@1"
+    },
+    "2449804": {
+      "name": "七十二变（四）",
+      "mini_desc": "七十二变达到32级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47301@1"
+    },
+    "2449805": {
+      "name": "七十二变（五）",
+      "mini_desc": "七十二变达到40级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47326@1"
+    },
+    "2449806": {
+      "name": "七十二变（六）",
+      "mini_desc": "七十二变达到48级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47351@1"
+    },
+    "2449807": {
+      "name": "七十二变（七）",
+      "mini_desc": "七十二变达到56级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47367@1"
+    },
+    "2449808": {
+      "name": "七十二变（八）",
+      "mini_desc": "七十二变达到64级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47390@1"
+    },
+    "2449809": {
+      "name": "七十二变（九）",
+      "mini_desc": "七十二变达到72级",
+      "achieve_value": 2,
+      "award_type": 17,
+      "award_data": "999@47389@1"
+    }
+  },
+  "transform_card_counts": {
+    "2500501": {
+      "name": "飞禽变（一）",
+      "mini_desc": "激活1张飞禽变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500502": {
+      "name": "飞禽变（二）",
+      "mini_desc": "激活5张飞禽变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500503": {
+      "name": "飞禽变（三）",
+      "mini_desc": "激活10张飞禽变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2500504": {
+      "name": "飞禽变（四）",
+      "mini_desc": "激活15张飞禽变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2500505": {
+      "name": "飞禽变（五）",
+      "mini_desc": "激活20张飞禽变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500506": {
+      "name": "飞禽变（六）",
+      "mini_desc": "激活25张飞禽变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500601": {
+      "name": "猛兽变（一）",
+      "mini_desc": "激活1张猛兽变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500602": {
+      "name": "猛兽变（二）",
+      "mini_desc": "激活5张猛兽变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500603": {
+      "name": "猛兽变（三）",
+      "mini_desc": "激活10张猛兽变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2500604": {
+      "name": "猛兽变（四）",
+      "mini_desc": "激活15张猛兽变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2500605": {
+      "name": "猛兽变（五）",
+      "mini_desc": "激活20张猛兽变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500606": {
+      "name": "猛兽变（六）",
+      "mini_desc": "激活25张猛兽变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500701": {
+      "name": "水族变（一）",
+      "mini_desc": "激活1张水族变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500702": {
+      "name": "水族变（二）",
+      "mini_desc": "激活5张水族变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500703": {
+      "name": "水族变（三）",
+      "mini_desc": "激活10张水族变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2500704": {
+      "name": "水族变（四）",
+      "mini_desc": "激活15张水族变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2500705": {
+      "name": "水族变（五）",
+      "mini_desc": "激活20张水族变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500706": {
+      "name": "水族变（六）",
+      "mini_desc": "激活25张水族变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500801": {
+      "name": "凡人变（一）",
+      "mini_desc": "激活1张凡人变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500802": {
+      "name": "凡人变（二）",
+      "mini_desc": "激活5张凡人变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500803": {
+      "name": "凡人变（三）",
+      "mini_desc": "激活10张凡人变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2500804": {
+      "name": "凡人变（四）",
+      "mini_desc": "激活15张凡人变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2500805": {
+      "name": "凡人变（五）",
+      "mini_desc": "激活20张凡人变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500806": {
+      "name": "凡人变（六）",
+      "mini_desc": "激活25张凡人变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500901": {
+      "name": "天仙变（一）",
+      "mini_desc": "激活1张天仙变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500902": {
+      "name": "天仙变（二）",
+      "mini_desc": "激活5张天仙变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2500903": {
+      "name": "天仙变（三）",
+      "mini_desc": "激活10张天仙变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2500904": {
+      "name": "天仙变（四）",
+      "mini_desc": "激活15张天仙变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2500905": {
+      "name": "天仙变（五）",
+      "mini_desc": "激活20张天仙变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2500906": {
+      "name": "天仙变（六）",
+      "mini_desc": "激活25张天仙变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2501001": {
+      "name": "厉鬼变（一）",
+      "mini_desc": "激活1张厉鬼变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501002": {
+      "name": "厉鬼变（二）",
+      "mini_desc": "激活5张厉鬼变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501003": {
+      "name": "厉鬼变（三）",
+      "mini_desc": "激活10张厉鬼变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2501004": {
+      "name": "厉鬼变（四）",
+      "mini_desc": "激活15张厉鬼变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2501005": {
+      "name": "厉鬼变（五）",
+      "mini_desc": "激活20张厉鬼变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2501006": {
+      "name": "厉鬼变（六）",
+      "mini_desc": "激活25张厉鬼变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2501101": {
+      "name": "妖精变（一）",
+      "mini_desc": "激活1张妖精变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501102": {
+      "name": "妖精变（二）",
+      "mini_desc": "激活5张妖精变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501103": {
+      "name": "妖精变（三）",
+      "mini_desc": "激活10张妖精变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2501104": {
+      "name": "妖精变（四）",
+      "mini_desc": "激活15张妖精变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2501105": {
+      "name": "妖精变（五）",
+      "mini_desc": "激活20张妖精变卡",
+      "achieve_value": 25,
+      "award_type": 1,
+      "award_data": "200000"
+    },
+    "2501106": {
+      "name": "妖精变（六）",
+      "mini_desc": "激活25张妖精变卡",
+      "achieve_value": 30,
+      "award_type": 1,
+      "award_data": "200000"
+    },
+    "2501201": {
+      "name": "萌宠变（一）",
+      "mini_desc": "激活1张萌宠变卡",
+      "achieve_value": 5,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501202": {
+      "name": "萌宠变（二）",
+      "mini_desc": "激活5张萌宠变卡",
+      "achieve_value": 10,
+      "award_type": 6,
+      "award_data": "999@6029@1"
+    },
+    "2501203": {
+      "name": "萌宠变（三）",
+      "mini_desc": "激活10张萌宠变卡",
+      "achieve_value": 15,
+      "award_type": 6,
+      "award_data": "999@47100@1"
+    },
+    "2501204": {
+      "name": "萌宠变（四）",
+      "mini_desc": "激活15张萌宠变卡",
+      "achieve_value": 20,
+      "award_type": 6,
+      "award_data": "999@47100@5"
+    },
+    "2501205": {
+      "name": "萌宠变（五）",
+      "mini_desc": "激活20张萌宠变卡",
+      "achieve_value": 25,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    },
+    "2501206": {
+      "name": "萌宠变（六）",
+      "mini_desc": "激活25张萌宠变卡",
+      "achieve_value": 30,
+      "award_type": 6,
+      "award_data": "999@47022@1"
+    }
+  },
+  "transform_card_sources": {
+    "1240504": {
+      "name": "生死与共",
+      "mini_desc": "守护亲密度达到50000。",
+      "achieve_value": 10,
+      "award_type": 17,
+      "award_data": "999@47287@1"
+    },
+    "2500106": {
+      "name": "刀枪不入 ",
+      "mini_desc": "共获得150点附加点",
+      "achieve_value": 30,
+      "award_type": 17,
+      "award_data": "999@47366@1"
+    },
+    "2500403": {
+      "name": "天赋异禀·叁",
+      "mini_desc": "5项天赋技能达到10级",
+      "achieve_value": 10,
+      "award_type": 17,
+      "award_data": "999@47331@1"
+    },
+    "2501501": {
+      "name": "阵法高级",
+      "mini_desc": "任意一个高级阵法达到4级",
+      "achieve_value": 15,
+      "award_type": 17,
+      "award_data": "999@47319@1"
+    },
+    "2502706": {
+      "name": "侠客行（六）",
+      "mini_desc": "获得30个侠客",
+      "achieve_value": 5.0,
+      "award_type": 17.0,
+      "award_data": "999@47294@1"
+    },
+    "2502805": {
+      "name": "大兴土木（五）",
+      "mini_desc": "白曜殿等级达到25级",
+      "achieve_value": 15,
+      "award_type": 17,
+      "award_data": "999@47305@1"
+    },
+    "2503506": {
+      "name": "正五品",
+      "mini_desc": "官职等级达到正五品",
+      "achieve_value": 30,
+      "award_type": 17,
+      "award_data": "999@47352@1"
+    },
+    "2800004": {
+      "name": "我的征途",
+      "mini_desc": "成功击杀500只星宿",
+      "achieve_value": 30.0,
+      "award_type": 17.0,
+      "award_data": "999@47317@1"
+    },
+    "3000004": {
+      "name": "茅山道士",
+      "mini_desc": "累计完成5000次捉鬼",
+      "achieve_value": 20,
+      "award_type": 17,
+      "award_data": "999@47358@1"
+    },
+    "3001004": {
+      "name": "我还能继续",
+      "mini_desc": "完成5000次师门任务",
+      "achieve_value": 30,
+      "award_type": 17,
+      "award_data": "999@47260@1"
+    },
+    "3001304": {
+      "name": "根本停不下来",
+      "mini_desc": "完成100次（300环）任务链任务",
+      "achieve_value": 40.0,
+      "award_type": 17.0,
+      "award_data": "999@47265@1"
+    },
+    "3001403": {
+      "name": "三界雄风",
+      "mini_desc": "完成1000次三界令任务",
+      "achieve_value": 40,
+      "award_type": 17,
+      "award_data": "999@47272@1"
+    },
+    "3002404": {
+      "name": "宝藏！在哪里！！",
+      "mini_desc": "挖宝1000次",
+      "achieve_value": 20.0,
+      "award_type": 17.0,
+      "award_data": "999@47372@1"
+    },
+    "3002604": {
+      "name": "造福于民",
+      "mini_desc": "完成1000次官职任务",
+      "achieve_value": 20.0,
+      "award_type": 17.0,
+      "award_data": "999@47293@1"
+    },
+    "3002702": {
+      "name": "百日不休",
+      "mini_desc": "连续100天完成官职任务",
+      "achieve_value": 20.0,
+      "award_type": 17.0,
+      "award_data": "999@47286@1"
+    },
+    "3101401": {
+      "name": "圣武降临",
+      "mini_desc": "打造一件1级圣武！",
+      "achieve_value": 40.0,
+      "award_type": 17.0,
+      "award_data": "999@47350@1"
+    },
+    "3102601": {
+      "name": "神品现世",
+      "mini_desc": "锻造一件神品境装备",
+      "achieve_value": 40.0,
+      "award_type": 17.0,
+      "award_data": "999@47388@1"
+    },
+    "3107003": {
+      "name": "雍容华贵",
+      "mini_desc": "穿上3件+10的时装",
+      "achieve_value": 30.0,
+      "award_type": 17.0,
+      "award_data": "999@47318@1"
+    },
+    "3107405": {
+      "name": "鎏金七彩云佩",
+      "mini_desc": "装备一块6级玉佩",
+      "achieve_value": 30.0,
+      "award_type": 17.0,
+      "award_data": "999@47273@1"
+    },
+    "3200005": {
+      "name": "精益求精",
+      "mini_desc": "守护成功通过打造学习500个技能",
+      "achieve_value": 30.0,
+      "award_type": 17.0,
+      "award_data": "999@47307@1"
+    },
+    "3202603": {
+      "name": "守护法宝·顶级·叁",
+      "mini_desc": "成功制作50件顶级守护法宝",
+      "achieve_value": 35.0,
+      "award_type": 17.0,
+      "award_data": "999@47288@1"
+    },
+    "3603002": {
+      "name": "装备泰斗",
+      "mini_desc": "成功将1种装备作坊升级至9级",
+      "achieve_value": 50,
+      "award_type": 17,
+      "award_data": "999@47337@1"
+    },
+    "3700002": {
+      "name": "大家都是好朋友",
+      "mini_desc": "添加50个好友",
+      "achieve_value": 10.0,
+      "award_type": 17.0,
+      "award_data": "999@47445@1"
+    }
+  },
   "levels": {
     "1110301": {
       "name": "初窥门径·乾",

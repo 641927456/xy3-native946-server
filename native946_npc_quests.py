@@ -10,7 +10,7 @@ from time import time,monotonic
 import json
 from collections import deque
 
-REFERENCE_WIRE_VERSION=16
+REFERENCE_WIRE_VERSION=17
 
 from native946_codec import packet, screen_notice, text_notice
 from native946_equipment import DATA
@@ -29,7 +29,9 @@ LOTUS_RULES=json.loads(Path(__file__).with_name('native946_lotus_data.json').rea
 ACTIVITIES.update(LOTUS_RULES)
 GIVERS[tuple(LOTUS_RULES['lotus']['giver'])]='lotus'
 LOTUS_HELP_TARGET=tuple(LOTUS_RULES['lotus_help']['targets'][0][key] for key in ('scene_id','npc_id'))
-from native946_daily_content import DATA as DAILY_CONTENT, RENDE_TOKEN_TYPE, TOKEN_PAGE, TOKEN_VIEW_ID
+from native946_daily_content import (
+    DATA as DAILY_CONTENT, HONGYI_TOKEN_TYPE, RENDE_TOKEN_TYPE, TOKEN_ITEM_TYPES, TOKEN_PAGE, TOKEN_VIEW_ID,
+)
 TREASURE=DAILY_CONTENT['treasure']
 ACTIVITIES['treasure']=dict(name='普通藏宝图',level=TREASURE['level'],ascension=0,team=False,
                             limit=TREASURE['limit'],giver=TREASURE['giver'],maps=TREASURE['maps'])
@@ -43,6 +45,9 @@ SANJIE_KITS={12: 6901, 16: 6902}
 QUEST_PAGE=8
 # Quest receipts also hold legacy reference IDs. Keep native currency distinct.
 RENDE_REWARD_REF = -RENDE_TOKEN_TYPE
+HONGYI_REWARD_REF = -HONGYI_TOKEN_TYPE
+TOKEN_REWARD_TYPES = {-kind: kind for kind in TOKEN_ITEM_TYPES}
+SANJIE_TOKEN_REWARDS = (('rende_reward', RENDE_REWARD_REF), ('hongyi_reward', HONGYI_REWARD_REF))
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
@@ -198,9 +203,10 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
             cash=1+ring*10;points=tier['token_points'] if final else 0
             if final:
                 xp*=2;cash*=2
-                if rende := tier.get('rende_reward'):
-                    drops[RENDE_REWARD_REF] = rende['amount']
-                    policy = rende['version']
+                for key, ref in SANJIE_TOKEN_REWARDS:
+                    if token := tier.get(key):
+                        drops[ref] = token['amount']
+                        policy = token['version']
         else:
             if type(branch) is not int or not 0<=branch<3:raise ValueError('三界令分支无效。')
             target=meta['targets'][branch];den=target['denominator'];xp=level*level*(den+ring)//den
@@ -257,8 +263,8 @@ def deliver(progression,db):
     for row in db.execute('SELECT * FROM native_npc_pending_items WHERE character_id=? ORDER BY id',(cid,)).fetchall():
         page=QUEST_PAGE
         locked=()
-        if row['reference_type']==RENDE_REWARD_REF:
-            mapped=RENDE_TOKEN_TYPE
+        if row['reference_type'] in TOKEN_REWARD_TYPES:
+            mapped=TOKEN_REWARD_TYPES[row['reference_type']]
             maximum=DAILY_CONTENT['items'][str(mapped)]['max_stack']
             page=TOKEN_PAGE
             locked=records(db,cid)
@@ -309,7 +315,10 @@ class Quests:
         parts=[]
         for row in rows:
             ref=row['reference_type']
-            name='仁德令' if ref==RENDE_REWARD_REF else DATA['reference_items'].get(str(ref),{}).get('name','参考物品'+str(ref))
+            if ref in TOKEN_REWARD_TYPES:
+                name=DAILY_CONTENT['items'][str(TOKEN_REWARD_TYPES[ref])]['name']
+            else:
+                name=DATA['reference_items'].get(str(ref),{}).get('name','参考物品'+str(ref))
             parts.append(f'{name}×{row["amount"]}')
         return '、'.join(parts) or '无'
 
@@ -995,12 +1004,14 @@ class QuestBattle(WildBattle):
                         award_captain(db, cid, now)
                     for ref,amount in value['drops'].items():db.execute('INSERT INTO native_npc_pending_items(task_id,character_id,reference_type,amount) VALUES(?,?,?,?)',(self.task['id'],cid,ref,amount))
                     deliver(g.progression,db)
-                    if awarded := value['drops'].get(RENDE_REWARD_REF):
+                    for ref, amount in value['drops'].items():
+                        if ref not in TOKEN_REWARD_TYPES:
+                            continue
                         pending=db.execute('SELECT amount FROM native_npc_pending_items '
                                            'WHERE task_id=? AND character_id=? AND reference_type=?',
-                                           (self.task['id'],cid,RENDE_REWARD_REF)).fetchone()
-                        value['rende_pending']=pending[0] if pending else 0
-                        value['rende_delivered']=awarded-value['rende_pending']
+                                           (self.task['id'],cid,ref)).fetchone()
+                        remaining=pending[0] if pending else 0
+                        value.setdefault('token_delivery', {})[TOKEN_REWARD_TYPES[ref]]=(amount-remaining,remaining)
                 for pet in self.state['participants'][cid].values():
                     g.summons.settle(pet['id'], self.id, pet['hp'], pet['mp'], valid,
                                      experience=value['guardian_experience'], neidan_experience=base_guardian * neidan_rate,
@@ -1043,10 +1054,12 @@ class QuestBattle(WildBattle):
                     ending=self.sanjie_tier['task_end_final' if value.get('points') else 'task_end']
                 reward_lines=[f'您获得#G{value["experience"]}#n经验',f'您获得#G{value["gold"]}#n两现金']
                 if value.get('points'):reward_lines.append(f'您获得#G{value["points"]}#n枚三界令')
-                if delivered := value.get('rende_delivered'):
-                    reward_lines.append(f'您获得#G{delivered}#n枚仁德令')
-                if pending := value.get('rende_pending'):
-                    reward_lines.append(f'仁德令×{pending}已暂存，可找宋寒领取。')
+                for kind, (delivered, pending) in value.get('token_delivery', {}).items():
+                    name=DAILY_CONTENT['items'][str(kind)]['name']
+                    if delivered:
+                        reward_lines.append(f'您获得#G{delivered}#n枚{name}')
+                    if pending:
+                        reward_lines.append(f'{name}×{pending}已暂存，可找宋寒领取。')
                 self.service.enqueue(g,screen_notice('#r'.join(reward_lines)),g.menu(ending,['离开'],npc_id=self.task['npc']),
                                      *g.progression.task_packets())
             else:
@@ -1071,6 +1084,8 @@ def task_details(row):
         total=len(tier['targets'])
         text=f'前往{world().scene(row["scene"])["scene_name"]}挑战{row["name"]}（{row["x"]}，{row["y"]}）。第{row["ring"]}/{total}场。'
         description='清完本轮的全部目标后获得三界令。'
+        if hongyi := tier.get('hongyi_reward'):
+            description+=f'本机每名符合结算条件的参战队员另获{hongyi["amount"]}枚鸿义令。'
     elif row.get('supply_item'):
         from native946_school import supply_text
         title+=' · 寻物'

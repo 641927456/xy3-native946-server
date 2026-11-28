@@ -100,7 +100,6 @@ class GuardianUI:
 
     def information(self,sid):
         from native946_growth import species
-        from native946_neidan_legacy import LegacyNeidan
         s=self.s.get(sid);native=species(s['type']);base=s['base_values']
         data=self.s.info_record(s)
         # This viewing protocol uses 1/10000 growth and 1/100 percent units;
@@ -114,7 +113,7 @@ class GuardianUI:
             data['Base'+label]=base[i]*s['initial_'+field+'_adj']//1000
             data['Base'+label+'Max']=base[i]*native[maximum]//1000
             data['Perc'+{'Hp':'Hp','Mp':'Mp','AttAll':'Att','DodAll':'Dod'}[label]+'Adj']=s['initial_'+field+'_adj']*10
-        pills=LegacyNeidan(self.s).records(sid)
+        pills=self.s.neidan_records(sid)
         from native946_skillbooks import SkillBooks
         stunts,empty=SkillBooks(self.s).list_state(sid)
         return packet(684,['number','summon_info',('array','neidan_info'),('array','stunt_info'),

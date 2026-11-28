@@ -2,6 +2,7 @@
 
 from re import search
 from secrets import randbelow
+from time import monotonic
 
 from native946_codec import packet, text_notice
 from native946_equipment import COMPLETION, records
@@ -9,9 +10,11 @@ from native946_jing_gems import ATTRIBUTES, DATA as JING, RULES, gem_session, le
 from native946_refinement import Refinement, debit
 
 
-REFERENCE_WIRE_VERSION=1
+REFERENCE_WIRE_VERSION=3
 REQUESTS={256,257,263,264,265,270,271,3528,3529,3530,3821}
-WRITES={256,257,264,265,271,3528,3530,3821}
+WRITES={256,264,265,271,3528,3530,3821}
+REPAIR_OPERATION=3
+REPAIR_CASH_PER_POINT=10
 PARTS={'护身符':10,'腰带':6,'右手镯':9,'护心镜':7,'左手镯':8}
 ALIASES={'气血':'最大气血','法力':'最大法力','降低仙法伤害':'仙法减伤','降低物理伤害':'物理减伤'}
 
@@ -111,6 +114,10 @@ def receive(game,mid,reader):
     if mid==3528:pos=reader.integer()
     supplied=[reader.integer() for _ in range(reader.take(1)[0])] if mid==264 else []
     reader.finish()
+    if mid in (263,264,265) and getattr(game,'fobao_until',0)>monotonic():
+        from native946_fobao import Fobao, NPC as FOBAO_NPC
+        if game.character['map_id']==FOBAO_NPC[0]:
+            return Fobao(game).receive(mid,iid,supplied)
     category='jing' if mid>=3500 else 'jewel' if mid in (270,271) else 'ordinary'
     changed=mid in WRITES
     with p.transaction(write=changed) as db:
@@ -119,7 +126,9 @@ def receive(game,mid,reader):
         if not instance:raise ValueError('请选择有实际属性的装备。')
         if mid in (256,257):
             bench_access(game,'smith')
-            cost=(instance['max_durability']-instance['durability'])*10
+            cost=(instance['max_durability']-instance['durability'])*REPAIR_CASH_PER_POINT
+            if mid==257:
+                return packet(197,['number','number'],[REPAIR_OPERATION,cost])
             if cost<=0:raise ValueError('装备耐久已满。')
             debit(db,p.cid,cost)
             db.execute('UPDATE native_equipment SET durability=max_durability WHERE item_id=?',(iid,))
@@ -138,7 +147,7 @@ def receive(game,mid,reader):
         if not changed:return view(iid,category,sockets,capacity)
         if category=='jing':gem_session(game)
         else:bench_access(game,'jewels' if category=='jewel' else 'smith')
-        if mid in (264,265,3821) or mid==271 and operation==1:
+        if mid in (265,3821) or mid==264 and not sockets or mid==271 and operation==1:
             if mid==3821:
                 if sockets:raise ValueError('境装备已经开孔。')
                 debit(db,p.cid,1000000)
@@ -148,10 +157,18 @@ def receive(game,mid,reader):
                 if any(k not in (1,2) or k in sockets for k in positions):
                     raise ValueError('孔位已经开启或不存在。')
                 debit(db,p.cid,3000)
-                if len(supplied)>1:raise ValueError('普通装备只受理一颗开孔宝石。')
             db.executemany('INSERT INTO native_gear_sockets(item_id,position,category) VALUES(?,?,?)',
                            [(iid,k,category) for k in positions])
-            if mid==264 and supplied:gem_id,pos=supplied[0],1
+        if mid==264 and supplied:
+            occupied=rows(db,iid)
+            if len(supplied)!=len(occupied):
+                raise ValueError('孔位已变化，请重新打开镶嵌。')
+            placements=[(index,iid) for index,iid in zip(sorted(occupied),supplied,strict=True) if iid!=-1]
+            if len(placements)!=1 or placements[0][1]<=0:
+                raise ValueError('请选择一颗有效的宝石。')
+            pos,gem_id=placements[0]
+        elif mid==264 and sockets:
+            raise ValueError('请在印结位置放入宝石。')
         if mid==3528:
             current=sockets.get(pos)
             if not current or not current['gem']:raise ValueError('该孔没有境宝石。')
@@ -159,7 +176,7 @@ def receive(game,mid,reader):
             db.execute("UPDATE native_gear_sockets SET gem=0,property='',amount=0,gem_level=1 WHERE item_id=? AND position=?",(iid,pos))
         if mid in (3530,) or mid==271 and operation in (2,3) or mid==264 and supplied:
             current=rows(db,iid).get(pos)
-            if not current or bool(current['gem'])!=(mid==271 and operation==3):
+            if not current or (mid!=264 and bool(current['gem'])!=(mid==271 and operation==3)):
                 raise ValueError('孔位状态发生变化，请重新选择。')
             gem=source.item(db,gem_id)
             grade=1

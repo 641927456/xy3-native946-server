@@ -3,15 +3,24 @@ from pathlib import Path
 from time import monotonic
 import json
 
-REFERENCE_WIRE_VERSION=10
+REFERENCE_WIRE_VERSION=13
 
 from native946_codec import packet
 from native946_codec import text_notice
+from native946_flight_flags import ADVANCED, REFILL_MATERIAL
 
 DATA=json.loads(Path(__file__).with_name('native946_workshop_data.json').read_text('utf8'))
 ACTORS={(row['scene'],row[key]):(row,'leader' if key=='leader' else 'tool')
         for row in DATA['workshops'].values() for key in ('leader','tool')}
 TASK_GIVERS={(r['scene'],r['npc']):r for r in DATA['task_givers']}
+BUSINESS_PRODUCT, BUSINESS_SELECT, BUSINESS_SHOW = 233, 234, 235
+BUSINESS_FLAG_REQUESTS = {BUSINESS_PRODUCT, BUSINESS_SELECT, BUSINESS_SHOW}
+# Classic patches 632/633 add both flags to rank-five commercial production.
+STANDARD_BUSINESS = frozenset((8, 9, 10, 11, 12))
+LINYUAN = 22
+FLAG_PRODUCTS = (ADVANCED, REFILL_MATERIAL)
+FLAG_RANK = 5
+FLAG_VIM = 850
 
 
 def schema(db):
@@ -44,6 +53,31 @@ class Workshops:
         self.g.workshop_query_until=monotonic()+600
         return response
 
+    def flag_production(self, mid, reader):
+        workshop = reader.integer()
+        if mid == BUSINESS_SHOW:
+            expertise = reader.integer()
+            reader.finish()
+            if workshop not in STANDARD_BUSINESS | {LINYUAN} or expertise not in (0, 1):
+                raise ValueError('商业作坊分类无效。')
+            entries = []
+            if workshop in STANDARD_BUSINESS and not expertise:
+                entries = [dict(item_type_id=item, last_make=0, skill=FLAG_RANK) for item in FLAG_PRODUCTS]
+            return packet(188, ['number', ('array', 'business_item_info'), 'number'],
+                          [workshop, entries, expertise])
+        item = reader.integer()
+        if mid == BUSINESS_PRODUCT:
+            reader.integer()  # Requested batch size.
+        recipe_level = reader.integer()
+        reader.finish()
+        if workshop not in STANDARD_BUSINESS or item not in FLAG_PRODUCTS or recipe_level != 0:
+            raise ValueError('当前商业作坊配方无效。')
+        if mid == BUSINESS_SELECT:
+            return packet(187, ['number', 'number', 'number', ('array', 'pair_number'), 'number'],
+                          [workshop, item, 0, [], FLAG_VIM])
+        # Commercial workshop proficiency is separate from equipment workshop ranks.
+        return text_notice('制作此旗需要五段商业作坊，每面消耗850点精力。当前角色没有可用的商业作坊段位。')
+
     def join(self,wid,*,from_npc=False):
         if self.g.battle:raise ValueError('战斗中不能加入作坊。')
         if type(wid) is not int or str(wid) not in DATA['workshops']:raise ValueError('不存在这个装备作坊。')
@@ -70,6 +104,9 @@ class Workshops:
                                 ('提升作坊段位',dict(kind='workshop',op='advance',wid=wid))])
             choices.append(('打开生产界面',dict(kind='workshop',op='production',wid=wid)))
             choices.append(('普通装备炼化（本机）',dict(kind='workshop',op='forge_list',wid=wid)))
+            from native946_sanjie_workshop import available
+            if available(self.g, wid):
+                choices.append(('仙族三界套装升级（本机）', dict(kind='workshop', op='sanjie_menu', wid=wid)))
             return self._menu(npc['npc_id'],row['description'],choices)
         giver=task_giver(npc)
         if giver:
@@ -119,6 +156,14 @@ class Workshops:
                 text+='#r#r当前任务链每环获得通宝，满300环才有额外物品奖励。额外物品品质与累计提交物品价值有关。'
             return self.tip(giver['name'],text+'#r#r当前暂不能领取，尚未开放任务结算。')
         wid=action['wid'];row=DATA['workshops'][str(wid)]
+        if action['op'].startswith('sanjie_'):
+            from native946_npc_services import NpcServices
+            from native946_sanjie_workshop import workshop_menu
+
+            entry = actor(NpcServices(self.g).validate(nid))
+            if entry is None or entry[0]['id'] != wid:
+                raise ValueError('当前 NPC 与三界装备作坊不匹配。')
+            return workshop_menu(self, nid, wid, action)
         if action['op']=='join':
             from native946_world import world
             npc=world().npc(self.g.character['map_id'],nid)

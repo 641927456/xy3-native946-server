@@ -22,7 +22,7 @@ from native946_world import INSTANCE_SCENES
 
 CONTRACTS=json.loads(Path(__file__).with_name('native946_party_data.json').read_text('utf8'))
 REQUESTS={r['id']:r for r in CONTRACTS.values() if r.get('id') and '/s_' in r.get('path','')}
-REFERENCE_WIRE_VERSION=32
+REFERENCE_WIRE_VERSION=34
 # dlg_team_desc.refresh_teammate_detail operations 1..6, in native order.
 # The role panel uses the effective maximum for both Min and Max.
 TEAM_VITAL_FIELDS = ('hp', 'hpmax', 'hpmax', 'mp', 'mpmax', 'mpmax')
@@ -613,19 +613,32 @@ class PartyService:
 
     def follow_team(self,team,*,relocate=False):
         if not team:return
+        with transaction(self.database,write=True,batchable=True):
+            updates = self.stage_follow(team)
+        self.publish_follow(team, updates, relocate=relocate)
+
+    def stage_follow(self, team, *, previous_scene=None):
+        """Persist follower moves in the caller's transaction."""
+        leader=self.online(team['leader_id'])
+        if not leader or leader.battle:return []
+        followers=[self.online(m['character_id']) for m in team['members'] if m['character_id']!=team['leader_id'] and not m['away']]
+        followers=[g for g in followers if g is not None and not g.battle and not getattr(g,'_team_scene_resync_pending',False)]
+        c=leader.character
+        updates=[]
+        for g in followers:
+            old=deepcopy(g.character)
+            if previous_scene is not None and old['map_id'] != previous_scene:
+                continue
+            revision=g.characters.change_scene(old['owner'],old['id'],old['map_id'],c['map_id'],c['x'],c['y'],old.get('position_revision',0))
+            updates.append((g,old,revision))
+        return updates
+
+    def publish_follow(self, team, updates, *, relocate=False):
+        from native946_map import load_map
+
         leader=self.online(team['leader_id'])
         if not leader or leader.battle:return
         relocate=relocate or team['id'] in getattr(self,'pending_follow_relocations',set())
-        followers=[self.online(m['character_id']) for m in team['members'] if m['character_id']!=team['leader_id'] and not m['away']]
-        followers=[g for g in followers if g is not None and not g.battle and not getattr(g,'_team_scene_resync_pending',False)]
-        # Follow updates commit together; a failed transaction publishes none.
-        from native946_map import load_map
-        updates=[]
-        with transaction(self.database,write=True,batchable=True):
-            for g in followers:
-                old=deepcopy(g.character);c=leader.character
-                revision=g.characters.change_scene(g.character['owner'],g.character['id'],g.character['map_id'],c['map_id'],c['x'],c['y'],g.character.get('position_revision',0))
-                updates.append((g,old,revision))
         for g,old,revision in updates:
             c=leader.character;g.character.update(map_id=c['map_id'],x=c['x'],y=c['y'],position_revision=revision)
             g.grid=load_map(c['map_id']);g.npc_position=g.practice_npc_position()
@@ -695,6 +708,8 @@ class PartyService:
     def _finish_disconnect(self,cid):
         try:
             self.flush_departed_charm(cid)
+            from native946_player_market import finish_session as market_session
+            market_session(self.database,cid)
             team=self.team(cid)
             if team:
                 team=self.repair_leader(team)
@@ -812,6 +827,12 @@ class PartyService:
                     if speed_updates:self.enqueue(game,*speed_updates)
                 if battle:battle.tick(now)
                 else:
+                    from native946_growth_battle import GrowthBattle
+                    from native946_player_market import tick as market_tick
+                    from native946_player_auction import tick as auction_tick
+                    icons=GrowthBattle(game).entry_packets() if getattr(game,'growth_battle_icon_version',0) else ()
+                    market_updates=(*icons,*market_tick(game),*auction_tick(game))
+                    if market_updates:self.enqueue(game,*market_updates)
                     team=self.team(game.character['id'])
                     if team:
                         repaired=self.repair_leader(team)
@@ -843,8 +864,13 @@ class PartyService:
         from native946_team_platform import REQUESTS as PLATFORM_REQUESTS, Platform
         from native946_team_lottery import REQUESTS as LOTTERY_REQUESTS, receive as lottery
         from native946_song_fireworks import SEND_FIREWORK
+        from native946_player_market import REQUESTS as STALL_REQUESTS, Stalls
+        from native946_player_auction import REQUESTS as AUCTION_REQUESTS, Auction
+        from native946_flight_flags import TRAVEL as FLAG_TRAVEL
         if (mid not in REQUESTS and mid not in FRIEND_REQUESTS and mid not in MAIL_REQUESTS and mid not in TRADE_REQUESTS
                 and mid not in GIVE_REQUESTS and mid not in PLATFORM_REQUESTS and mid not in LOTTERY_REQUESTS
+                and mid not in STALL_REQUESTS and mid not in AUCTION_REQUESTS
+                and mid not in FLAG_TRAVEL
                 and mid not in (SEND_FIREWORK,1032,1034,1643,1644,1645,1751,1764,1765,2299,5259,5438)
                 and game.character['id'] not in self.battles and game.character['id'] not in getattr(self,'trades',{})):
             return local(mid,reader)
@@ -854,7 +880,12 @@ class PartyService:
                 # in the client's battle scene. The world path ended at entry.
                 game.last_event = None
                 return self.drain(game) or None
-            cid=game.character['id'];team=self.team(cid) if mid in (1643,1644,1645,1764,1765,1032) else None
+            cid=game.character['id'];team=self.team(cid) if mid in (1643,1644,1645,1764,1765,1032) or mid in FLAG_TRAVEL else None
+            if mid==1643:
+                from native946_player_market import stall_open
+                if stall_open(game):
+                    return (notice('请先收摊再移动。'),packet(1606,['number','word','word'],
+                            [cid,game.character['x'],game.character['y']]))
             if mid in (1643,1644,1645,1764,1765) and team and team['leader_id']!=cid:
                 member=next(m for m in team['members'] if m['character_id']==cid)
                 if not member['away']:
@@ -867,12 +898,15 @@ class PartyService:
                 elif mid in GIVE_REQUESTS:result=give(self,game,mid,reader)
                 elif mid in PLATFORM_REQUESTS:result=Platform(self).receive(game,reader)
                 elif mid in LOTTERY_REQUESTS:result=lottery(mid,reader)
+                elif mid in STALL_REQUESTS:result=Stalls(game).receive(mid,reader)
+                elif mid in AUCTION_REQUESTS:result=Auction(game).receive(mid,reader)
                 elif cid in self.battles and mid in (2175,2176,2177,2178,2181,2182,2183,2184,2185,2317,2757,3819,4891,5259):result=self.battles[cid].receive(game,mid,reader)
                 else:
                     before=(game.character['map_id'],game.character['x'],game.character['y'])
                     previous_transition=getattr(game,'_last_transition',None)
                     result=local(mid,reader)
                     after=(game.character['map_id'],game.character['x'],game.character['y'])
+                    flag_updates=vars(game).pop('_flight_follow_updates', None)
                     if before!=after:
                         transition=getattr(game,'_last_transition',None)
                         relocate=before[0]!=after[0] or (transition is not None and transition!=previous_transition)
@@ -880,7 +914,9 @@ class PartyService:
                             scene_inbox_boundary = len(game._party_inbox)
                             self.publish_relocation(game,before)
                         if team and team['leader_id']==cid:
-                            try:self.follow_team(team,relocate=relocate)
+                            try:
+                                if flag_updates is None:self.follow_team(team,relocate=relocate)
+                                else:self.publish_follow(team,flag_updates,relocate=relocate)
                             except StorageBusy:
                                 self.pending_follow.add(team['id'])
                                 if relocate:
