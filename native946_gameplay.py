@@ -96,7 +96,7 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
     if _feature=='native946_book_combat':_minimum=6
     if _feature=='native946_neidan':_minimum=4
     if _feature=='native946_neidan_legacy':_minimum=9
-    if _feature=='native946_party':_minimum=31
+    if _feature=='native946_party':_minimum=32
     if _feature=='native946_guardian_lottery':_minimum=9
     elif _feature in ('native946_guardian_acquisition','native946_guardian_channels'):
         _minimum=max(_minimum,{'native946_guardian_acquisition':8,'native946_guardian_channels':4}[_feature])
@@ -120,6 +120,13 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
                             _pending_bonus = vars(_game).pop('_team_experience_popup', None)
                             if _pending_bonus:
                                 _service.enqueue(_game, _pending_bonus[1])
+                    if _loaded_version < 32:
+                        for _game in tuple(_service.games.values()):
+                            _cid = _game.character['id']
+                            _leader = _game.character.get('team_leader', 0)
+                            if (_leader and _leader != _cid and _service.online(_cid) is _game
+                                    and not _loaded.in_team_range(_game, _service.online(_leader), 96)):
+                                _game._team_scene_resync_pending = True
 
 # Group constellation battles inherit WildBattle through AfeiBattle.
 _group_battle = sys.modules.get('native946_constellation_battle')

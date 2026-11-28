@@ -22,7 +22,7 @@ from native946_world import INSTANCE_SCENES
 
 CONTRACTS=json.loads(Path(__file__).with_name('native946_party_data.json').read_text('utf8'))
 REQUESTS={r['id']:r for r in CONTRACTS.values() if r.get('id') and '/s_' in r.get('path','')}
-REFERENCE_WIRE_VERSION=31
+REFERENCE_WIRE_VERSION=32
 # dlg_team_desc.refresh_teammate_detail operations 1..6, in native order.
 # The role panel uses the effective maximum for both Min and Max.
 TEAM_VITAL_FIELDS = ('hp', 'hpmax', 'hpmax', 'mp', 'mpmax', 'mpmax')
@@ -56,6 +56,12 @@ def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
 def packets(value):return () if value is None else value if isinstance(value,(tuple,list)) else (value,)
 
+def in_team_range(game, leader, distance):
+    if leader is None:
+        return False
+    member, captain = game.character, leader.character
+    return member['map_id'] == captain['map_id'] and max(abs(member[k]-captain[k]) for k in ('x','y')) <= distance
+
 class PartyService:
     def __init__(self,database):
         self.database=database;self.lock=RLock();self.games=WeakValueDictionary()
@@ -65,10 +71,14 @@ class PartyService:
         with self.lock:
             cid=game.character['id']
             self.flush_departed_charm(cid)
+            active=self.battles.get(cid)
+            if not active:
+                team=self.team(cid)
+                if team and self.online(team['leader_id']) is not None:
+                    self.restore_world_membership(game, team)
             self.games[cid]=game
             getattr(self,'_pending_disconnects',{}).pop(cid,None)
             game.party_service=self;game._party_inbox=deque();game._party_bytes=0;game._party_connected=True
-            active=self.battles.get(cid)
             if active:
                 active.games[cid]=game;game._wild_battle=active;active.project()
 
@@ -108,13 +118,19 @@ class PartyService:
                 if is_near:self.enqueue(other,scene_actor_packet(c))
 
     def _reconnect_packets(self,game):
-        team=self.team(game.character['id']);result=[]
+        cid=game.character['id'];team=self.team(cid);result=[]
+        battle=self.battles.get(cid)
         if team:
             team=self.repair_leader(team)
-            cid=game.character['id'];leader=team['leader_id']
-            result.append(numbers(2025,leader) if cid==leader else numbers(2026,leader,cid))
-            result.extend(self.view(game,team));self.publish(team)
-        battle=self.battles.get(game.character['id'])
+            if not battle:
+                team=self.restore_world_membership(game, team)
+            leader=team['leader_id']
+            member=next(row for row in team['members'] if row['character_id']==cid)
+            if cid==leader:
+                result.append(numbers(2025,leader))
+            elif not member['away'] and in_team_range(game, self.online(leader), 96):
+                result.append(numbers(2026,leader,cid))
+            result.extend(self.view(game,team));self.publish(team,skip=game)
         if battle:
             battle.state.get('late_round_ends', {}).pop(game.character['id'], None)
             result.extend(battle.entry(game))
@@ -127,6 +143,19 @@ class PartyService:
                     and other.character['map_id']==game.character['map_id'] and not other.battle):
                 self.enqueue(other,scene_actor_packet(game.character))
         return tuple(result)
+
+    def restore_world_membership(self, game, team):
+        """A scene follower can only be reconstructed when the leader actor is visible."""
+        cid, leader = game.character['id'], team['leader_id']
+        member = next(row for row in team['members'] if row['character_id'] == cid)
+        captain = self.online(leader)
+        if cid == leader or member['away'] or (in_team_range(game, captain, 96) and not captain.battle):
+            return team
+        with transaction(self.database, write=True, batchable=True) as db:
+            db.execute('UPDATE native_team_members SET away=1 WHERE team_id=? AND character_id=?', (team['id'], cid))
+            team = self.team(cid, db)
+        game.character['team_leader'] = 0
+        return team
 
     def enqueue(self,game,*replies):
         with self.lock:return self._enqueue(game,*replies)
@@ -258,32 +287,25 @@ class PartyService:
         records=[self.member_record(dict(m,position=i)) for i,m in enumerate(team['members'],1)]
         return packet(4505,['string'],[lua_data(records)])
 
-    def publish(self,team,extras=()):
+    def publish(self,team,extras=(),*,skip=None):
         first=None
         for row in team['members']:
             game=self.online(row['character_id'])
             if game:
                 if first is None:first=game
                 game.character['team_leader']=0 if row['away'] else team['leader_id']
-                self.enqueue(game,*extras,*self.view(game,team))
+                if game is not skip:self.enqueue(game,*extras,*self.view(game,team))
         if first is not None:
             speed_updates = self.refresh_run_speeds(first)
             if speed_updates:self.enqueue(first,*speed_updates)
 
     def resync_team_scene(self, game, team):
+        team = self.restore_world_membership(game, team)
         leader = team['leader_id']
-        members = []
-        for row in team['members']:
-            cid = row['character_id']
-            actor = self.online(cid)
-            if actor is not None:
-                actor.character['team_leader'] = 0 if row['away'] else leader
-                if not row['away'] and cid != leader:
-                    members.append(numbers(2026, leader, cid))
+        self.publish(team, skip=game)
         # Restore scene actors at their current coordinates before rebuilding
-        # the native follower relationships and roster.
-        self.enqueue(game, *game.travel_scene_packets(), numbers(2025, leader),
-                     *members, *self.view(game, team))
+        # the native roster. Scene actor packets carry the visible relationships.
+        self.enqueue(game, *game.travel_scene_packets(), *self.view(game, team))
         game.last_event = dict(action='team_scene_resynced', character_id=game.character['id'],
                                team_id=team['id'], leader_id=leader)
 
@@ -302,7 +324,7 @@ class PartyService:
         from native946_mount_spaces import space_kind
         if space_kind(other.character['map_id']) or (leader and space_kind(leader.character['map_id'])):
             raise ValueError('请先离开帮派驻地或家园再组队。')
-        close=leader and other.character['map_id']==leader.character['map_id'] and max(abs(other.character[k]-leader.character[k]) for k in ('x','y'))<=12
+        close=in_team_range(other, leader, 12)
         slot=next((n for n in range(1,6) if n not in {m['position'] for m in team['members']}),max(m['position'] for m in team['members'])+1)
         direct_ids = json.dumps(team['direct_ids'])
         db.execute('UPDATE native_teams SET direct_ids=? WHERE id=? AND direct_ids<>?',
@@ -401,10 +423,12 @@ class PartyService:
                     invitations={key:expires for key,expires in invitations.items() if key[1]!=target}
                     joined=self.online(target)
                     joined_name=joined.character['name']
+                    following=not next(m['away'] for m in team['members'] if m['character_id']==target)
                     for m in team['members']:
                         other=self.online(m['character_id'])
                         if other:
-                            outgoing.append((other,numbers(2026,team['leader_id'],target)))
+                            if following and in_team_range(other, joined, 96):
+                                outgoing.append((other,numbers(2026,team['leader_id'],target)))
                             message='已加入队伍。' if other is joined else f'{joined_name}加入了队伍。'
                             if mid==2041 and other is joined:message=f"{game.character['name']}同意了你的入队申请。"
                             outgoing.append((other,notice(message)))
@@ -464,12 +488,21 @@ class PartyService:
                     if cid==team['leader_id']:raise ValueError('队长不能暂离，请先移交队长。')
                     leader=self.online(team['leader_id'])
                     if mid==2045 and (leader is None):raise ValueError('队长目前不在线，请稍后归队。')
-                    close=leader is not None and leader.character['map_id']==game.character['map_id'] and max(abs(leader.character[k]-game.character[k]) for k in ('x','y'))<=12
+                    member=next(m for m in team['members'] if m['character_id']==cid)
+                    close=in_team_range(game, leader, 12)
                     if mid==2045 and not close:
                         c=leader.character;outgoing.append((game,numbers(2024,c['map_id'],c['x'],c['y'])))
                         outgoing.append((game,notice('正在前往队长处，到达后归队。')))
                     else:
-                        db.execute('UPDATE native_team_members SET away=? WHERE character_id=?',(int(mid==2044),cid));refresh=self.team(cid,db)
+                        away=int(mid==2044)
+                        if away!=member['away']:
+                            db.execute('UPDATE native_team_members SET away=? WHERE character_id=?',(away,cid))
+                            refresh=self.team(cid,db)
+                            link=numbers(2032 if away else 2026, team['leader_id'], cid)
+                            for row in team['members']:
+                                other=self.online(row['character_id'])
+                                if other and in_team_range(other, game, 96):
+                                    outgoing.append((other,link))
                         outgoing.append((game,notice('已暂离队伍。' if mid==2044 else '已归队，开始跟随队长。')))
                 elif mid==3578:
                     if not team or team['leader_id']==cid:raise ValueError('只有队伍成员可以发起队长投票。')
@@ -584,7 +617,7 @@ class PartyService:
         if not leader or leader.battle:return
         relocate=relocate or team['id'] in getattr(self,'pending_follow_relocations',set())
         followers=[self.online(m['character_id']) for m in team['members'] if m['character_id']!=team['leader_id'] and not m['away']]
-        followers=[g for g in followers if g is not None and not g.battle]
+        followers=[g for g in followers if g is not None and not g.battle and not getattr(g,'_team_scene_resync_pending',False)]
         # Follow updates commit together; a failed transaction publishes none.
         from native946_map import load_map
         updates=[]
@@ -785,13 +818,14 @@ class PartyService:
                         if repaired is not team:
                             self.publish(repaired)
                             team=repaired
+                        if getattr(game,'_team_scene_resync_pending',False) and not game.battle:
+                            self.resync_team_scene(game,team)
+                            game._team_scene_resync_pending=False
                         self.publish_member_vitals(game, team)
                         if team['id'] in self.pending_follow:
                             relocations=getattr(self,'pending_follow_relocations',set())
                             self.follow_team(team,relocate=team['id'] in relocations)
-                    if getattr(game,'_team_scene_resync_pending',False) and not game.battle:
-                        if team:
-                            self.resync_team_scene(game,team)
+                    elif getattr(game,'_team_scene_resync_pending',False):
                         game._team_scene_resync_pending=False
                     if (getattr(game,'_party_refresh_pending',False)
                             and (monotonic() if now is None else now)>=getattr(game,'_party_refresh_at',0)):
@@ -845,9 +879,9 @@ class PartyService:
                         if relocate:
                             scene_inbox_boundary = len(game._party_inbox)
                             self.publish_relocation(game,before)
-                        try:self.follow_team(team,relocate=relocate)
-                        except StorageBusy:
-                            if team:
+                        if team and team['leader_id']==cid:
+                            try:self.follow_team(team,relocate=relocate)
+                            except StorageBusy:
                                 self.pending_follow.add(team['id'])
                                 if relocate:
                                     if not hasattr(self,'pending_follow_relocations'):self.pending_follow_relocations=set()
