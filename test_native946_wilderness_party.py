@@ -1788,6 +1788,97 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual(replies[0], packet(2025, ['number'], [new]))
         self.assertEqual(self.svc.team(new)['leader_id'], new)
 
+    def test_cross_map_login_keeps_membership_without_locking_world_movement_or_team_panel(self):
+        from native946_game_login import NativeGameLogin
+        from native946_login import string_field
+        from native946_map import DIRECTIONS
+        from native946_sessions import LEASES
+        from struct import pack
+
+        self.team()
+        leader, member = self.a.character['id'], self.b.character['id']
+        initial = self.svc.team(member)
+        self.svc.detach(member)
+        captain = self.a.character
+        scene = 2008
+        x, y = load_map(scene).nearest_walkable(50, 50)
+        self.characters.change_scene(captain['owner'], leader, captain['map_id'], scene, x, y)
+        captain.update(map_id=scene, x=x, y=y)
+        saved = self.characters.list(self.b.character['owner'])[0]
+        login = NativeGameLogin(31244, None, number, None, self.characters)
+        login.username = saved['owner']
+        self.addCleanup(LEASES.release_port, self.path, login.source_port)
+        replies = login.enter_world(member)
+        restored = login.gameplay
+        ids = list(map(mid, replies))
+        self.assertNotIn(2026, ids)
+        self.assertLess(ids.index(1597), ids.index(3228))
+        self.assertIn(2029, ids)
+        team = self.svc.team(member)
+        self.assertEqual((team['id'], team['leader_id']), (initial['id'], leader))
+        row = next(row for row in team['members'] if row['character_id'] == member)
+        self.assertEqual((row['away'], self.svc.member_record(row)['type']), (1, 1))
+        self.assertEqual(restored.character['team_leader'], 0)
+        self.assertEqual(restored.character['map_id'], saved['map_id'])
+        self.assertTrue({3228, 2029}.issubset(map(mid, self.call(restored, 2054))))
+
+        start = (restored.character['x'], restored.character['y'])
+        direction, end = next((direction, (start[0] + dx, start[1] + dy))
+                              for direction, (dx, dy) in DIRECTIONS.items()
+                              if restored.grid.walkable(start[0] + dx, start[1] + dy))
+        move = pack('<HH', *start) + string_field(bytes([direction]))
+        with patch('native946_wilderness.moved', return_value=()):
+            self.assertNotIn(1606, map(mid, self.call(restored, 1643, 5, tail=move)))
+        self.assertEqual((restored.character['x'], restored.character['y']), end)
+        self.svc.follow_team(team)
+        self.assertEqual(restored.character['map_id'], saved['map_id'])
+
+        self.assertIn(2024, map(mid, self.call(restored, 2045)))
+        self.assertEqual(self.svc.team(member)['members'][1]['away'], 1)
+        self.characters.change_scene(saved['owner'], member, saved['map_id'], scene, x, y)
+        restored.character.update(map_id=scene, x=x, y=y)
+        self.svc.drain(self.a)
+        back = self.call(restored, 2045)
+        link = packet(2026, ['number', 'number'], [leader, member])
+        self.assertIn(link, back)
+        self.assertIn(link, self.svc.drain(self.a))
+        self.assertEqual(self.svc.team(member)['members'][1]['away'], 0)
+        self.assertNotIn(link, self.call(restored, 2045))
+
+    def test_nearby_reconnect_preserves_follow_or_manual_away(self):
+        self.team()
+        leader, member = self.a.character['id'], self.b.character['id']
+        link = packet(2026, ['number', 'number'], [leader, member])
+        self.svc.detach(member)
+        self.svc.attach(self.b)
+        self.assertIn(link, self.svc.reconnect_packets(self.b))
+        leave = packet(2032, ['number', 'number'], [leader, member])
+        self.assertIn(leave, self.call(self.b, 2044))
+        self.svc.detach(member)
+        self.svc.attach(self.b)
+        self.assertNotIn(link, self.svc.reconnect_packets(self.b))
+        self.assertEqual(self.b.character['team_leader'], 0)
+
+    def test_online_cross_map_repair_runs_before_queued_follow(self):
+        self.team()
+        captain = self.a.character
+        scene = 2008
+        x, y = load_map(scene).nearest_walkable(50, 50)
+        self.characters.change_scene(captain['owner'], captain['id'], captain['map_id'], scene, x, y)
+        captain.update(map_id=scene, x=x, y=y)
+        self.b._team_scene_resync_pending = True
+        team = self.svc.team(captain['id'])
+        self.svc.pending_follow.add(team['id'])
+        self.svc.drain(self.b)
+        old_scene = self.b.character['map_id']
+        self.svc.tick(self.a)
+        self.assertEqual(self.b.character['map_id'], old_scene)
+        replies = self.svc.tick(self.b)
+        self.assertIn(2029, map(mid, replies))
+        self.assertNotIn(2026, map(mid, replies))
+        self.assertEqual(self.svc.team(self.b.character['id'])['members'][1]['away'], 1)
+        self.assertEqual(self.b.character['team_leader'], 0)
+
     def test_native_team_record_types_match_client_constants(self):
         self.team();team=self.svc.team(self.a.character['id'])
         leader,member=team['members']
