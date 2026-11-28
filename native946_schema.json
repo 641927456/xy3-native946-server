@@ -1812,6 +1812,15 @@
       "number"
     ]
   ],
+  "excseller_item": [
+    ["type", "number"],
+    ["token", "number"],
+    ["summ_rei", "number"],
+    ["id", "number"],
+    ["needitem", "number"],
+    ["summ_grade", "number"],
+    ["needsumm", "number"]
+  ],
   "advitemexc_item": [
     [
       "pcount",

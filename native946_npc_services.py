@@ -409,7 +409,8 @@ class NpcServices:
                 if s['npc'] != WAREHOUSE_NPC or 301 not in known_skills(features(db,self.p.cid)):
                     raise ValueError('随身仓库的坐骑技能已失效。')
             return s
-        service = {'school_supply':'school','guardian_shop_window':None}.get(kind,kind)
+        from native946_daily_content import SESSION_KIND
+        service = {'school_supply':'school','guardian_shop_window':None,SESSION_KIND:None}.get(kind,kind)
         self.validate(s['npc'],service)
         return s
 

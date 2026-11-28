@@ -87,15 +87,262 @@
       "icon": 7856,
       "max_stack": 1,
       "trade_flag": 1
+    },
+    "19541": {
+      "name": "擎天神龙坠",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】项链#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3293,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19542": {
+      "name": "擎天神龙坠",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】项链#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3293,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19543": {
+      "name": "擎天神龙坠",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】项链#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3293,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19544": {
+      "name": "擎天神龙坠",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】项链#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3293,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19545": {
+      "name": "擎天神龙坠",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】项链#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3293,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19546": {
+      "name": "真武神风履",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】鞋子#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3279,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19547": {
+      "name": "真武神风履",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】鞋子#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3279,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19548": {
+      "name": "真武神风履",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】鞋子#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3279,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19549": {
+      "name": "真武神风履",
+      "desc": "【获得途径】在#R长安（613，60）吕毅#n处使用三界令兑换#r【种类】鞋子#n#r【装备角色】全部#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3279,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19559": {
+      "name": "断月",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】狐不归#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3064,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19560": {
+      "name": "黑电",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】澹台却邪#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3085,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19561": {
+      "name": "刃风刀",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】杀破狼#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3050,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19562": {
+      "name": "月痕",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】媚灵狐#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3106,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19563": {
+      "name": "青霎之舞",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】青衫隐隐#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3113,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19564": {
+      "name": "飞影刃",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】牵小牛#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3092,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19565": {
+      "name": "禅意剑",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】易水寒#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3029,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19566": {
+      "name": "空无扇",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】慕容#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3127,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19567": {
+      "name": "钝烈斧",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】朱邪铁勒#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3099,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19568": {
+      "name": "释罗刹",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】天山雪#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3148,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19569": {
+      "name": "却情",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】潇湘#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3120,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19570": {
+      "name": "峨嵋刺",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】红蔷#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3036,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19571": {
+      "name": "凌云戟",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】武尊神#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3141,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19572": {
+      "name": "日月同辉",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】皮影仙#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3070,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19573": {
+      "name": "神笔轰雷",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】画魂#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3057,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19574": {
+      "name": "瑶光绫索",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】玄天姬#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3043,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19575": {
+      "name": "天雷杖",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】蝶翼#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3078,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19576": {
+      "name": "天龙",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】水玲珑#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3134,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19577": {
+      "name": "佛香烛鼠",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】子桑#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3413,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19578": {
+      "name": "金蝉雷音",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】迦楼#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3437,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19579": {
+      "name": "风灵韧刺",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】宓罗#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3418,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19580": {
+      "name": "逐风刃",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】钟离#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3456,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19581": {
+      "name": "两生花",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】曼珠沙华#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3398,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "19582": {
+      "name": "紫府凌霄",
+      "desc": "【获得途径】在#R长安（613，60）吕风#n处使用三界令兑换#r【种类】武器#n#r【装备角色】夜蛟#r【不可交易】#r【品相】上品#r【#Y2#n转后无等级需求限制】",
+      "icon": 3436,
+      "max_stack": 1,
+      "trade_flag": 0
+    },
+    "45476": {
+      "name": "殇玉之灵",
+      "desc": "上古晶玉女娲之殇的碎片，集齐一定数量可于#R长安（660，46）马梦启#n处兑换部分佩饰装备和物品。#r【获得途径】#r等级在#R100#n级以上，参与#R天庭任务、抓鬼任务、探秘水帘洞#n均有机会获得。#r可在三界令高级兑换使#Y吕风#n处使用#G仁德令#n换取。#r【可兑换装备】#r#G戒指、玉佩、元魄#n#r【可兑换物品】#r#G广灵丹、冰元净魄、炎元炼魄、女娲之殇#n#r#R【不可交易】#n",
+      "icon": 6869,
+      "max_stack": 9999,
+      "trade_flag": 0
+    },
+    "8774": {
+      "name": "仁德令",
+      "desc": "唐王奖赏的令牌，表彰三界英雄心怀仁德，维护大唐安宁。#r【用途】在三界令高级兑换使#Y吕风#n处兑换物品奖励。",
+      "icon": 6422,
+      "max_stack": 9999,
+      "trade_flag": 0
     }
   },
   "sanjie_exchange": {
-    "version": "sanjie-exchange-local-v1",
+    "version": "sanjie-exchange-local-v2",
     "source": {
-      "actors_and_items": "946 原生已证，NPC 数据和 configs.wdf 505d8e68",
+      "actors_and_items": "946 原生已证，NPC 数据、configs.wdf 505d8e68 道具说明及 1066a372 的 Equip",
       "afei_prices": "阿飞参考实现，S商店数据.data 166、214、262、314–317 行 ID",
       "afei_base_stats": "阿飞参考实现，W物品数据 300001／300049／300097 和 T套装基础属性 1／25／49",
-      "local_scope": "本机规则，选择各族一件粗糙腰带及四款佛门至宝入表。三千年蟠桃为低价兑换补充。只结算单件基础属性。吕风高级兑换待核。"
+      "local_scope": "本机定价，原有商品沿用各自已标注的价格来源。新增上品饰件每件2200三界令、武器每件2500三界令，仁德令与殇玉之灵按一比一兑换。",
+      "equipment_instances": "发货使用现行同级同部位的阿飞参考装备属性池及耐久，保留946原生编号、部位、等级、角色与不可交易标记，未取得正式服实例。相同名称饰件的不同编号暂共用属性池和价格。",
+      "pending": "50／70／100级套装仍需可核对的发货属性与套装效果。12级绑定星辰精华仍需对应类型、实例数据与可用炼化结算。鸿义令与渡厄令的当期货品待核。"
     },
     "npcs": {
       "2001:4101": [
@@ -106,7 +353,16 @@
         40039,
         40038,
         40037,
-        40040
+        40040,
+        19541,
+        19542,
+        19543,
+        19544,
+        19545,
+        19546,
+        19547,
+        19548,
+        19549
       ],
       "2001:5500": [
         6021,
@@ -114,7 +370,32 @@
         40039,
         40038,
         40037,
-        40040
+        40040,
+        19559,
+        19560,
+        19561,
+        19562,
+        19563,
+        19564,
+        19565,
+        19566,
+        19567,
+        19568,
+        19569,
+        19570,
+        19571,
+        19572,
+        19573,
+        19574,
+        19575,
+        19576,
+        19577,
+        19578,
+        19579,
+        19580,
+        19581,
+        19582,
+        45476
       ],
       "2006:4220": [
         46756,
@@ -223,6 +504,506 @@
       },
       "6106": {
         "price": 180,
+        "price_source": "本机规则"
+      },
+      "19541": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19541,
+          "grade": 12,
+          "slot": 2,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "156",
+            "敏捷"
+          ]
+        }
+      },
+      "19542": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19542,
+          "grade": 12,
+          "slot": 2,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "156",
+            "敏捷"
+          ]
+        }
+      },
+      "19543": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19543,
+          "grade": 12,
+          "slot": 2,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "156",
+            "敏捷"
+          ]
+        }
+      },
+      "19544": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19544,
+          "grade": 12,
+          "slot": 2,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "156",
+            "敏捷"
+          ]
+        }
+      },
+      "19545": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19545,
+          "grade": 12,
+          "slot": 2,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "156",
+            "敏捷"
+          ]
+        }
+      },
+      "19546": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19546,
+          "grade": 12,
+          "slot": 5,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "133",
+            "敏捷"
+          ]
+        }
+      },
+      "19547": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19547,
+          "grade": 12,
+          "slot": 5,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "133",
+            "敏捷"
+          ]
+        }
+      },
+      "19548": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19548,
+          "grade": 12,
+          "slot": 5,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "133",
+            "敏捷"
+          ]
+        }
+      },
+      "19549": {
+        "price": 2200,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19549,
+          "grade": 12,
+          "slot": 5,
+          "role": "全部",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "133",
+            "敏捷"
+          ]
+        }
+      },
+      "19559": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19559,
+          "grade": 12,
+          "slot": 4,
+          "role": "狐不归",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19560": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19560,
+          "grade": 12,
+          "slot": 4,
+          "role": "澹台却邪",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19561": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19561,
+          "grade": 12,
+          "slot": 4,
+          "role": "杀破狼",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19562": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19562,
+          "grade": 12,
+          "slot": 4,
+          "role": "媚灵狐",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19563": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19563,
+          "grade": 12,
+          "slot": 4,
+          "role": "青衫隐隐",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19564": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19564,
+          "grade": 12,
+          "slot": 4,
+          "role": "牵小牛",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19565": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19565,
+          "grade": 12,
+          "slot": 4,
+          "role": "易水寒",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19566": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19566,
+          "grade": 12,
+          "slot": 4,
+          "role": "慕容",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19567": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19567,
+          "grade": 12,
+          "slot": 4,
+          "role": "朱邪铁勒",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19568": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19568,
+          "grade": 12,
+          "slot": 4,
+          "role": "天山雪",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19569": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19569,
+          "grade": 12,
+          "slot": 4,
+          "role": "潇湘",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19570": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19570,
+          "grade": 12,
+          "slot": 4,
+          "role": "红蔷",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19571": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19571,
+          "grade": 12,
+          "slot": 4,
+          "role": "武尊神",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19572": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19572,
+          "grade": 12,
+          "slot": 4,
+          "role": "皮影仙",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19573": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19573,
+          "grade": 12,
+          "slot": 4,
+          "role": "画魂",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19574": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19574,
+          "grade": 12,
+          "slot": 4,
+          "role": "玄天姬",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19575": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19575,
+          "grade": 12,
+          "slot": 4,
+          "role": "蝶翼",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19576": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19576,
+          "grade": 12,
+          "slot": 4,
+          "role": "水玲珑",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19577": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19577,
+          "grade": 12,
+          "slot": 4,
+          "role": "子桑",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19578": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19578,
+          "grade": 12,
+          "slot": 4,
+          "role": "迦楼",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19579": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19579,
+          "grade": 12,
+          "slot": 4,
+          "role": "宓罗",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19580": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19580,
+          "grade": 12,
+          "slot": 4,
+          "role": "钟离",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19581": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19581,
+          "grade": 12,
+          "slot": 4,
+          "role": "曼珠沙华",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "19582": {
+        "price": 2500,
+        "price_source": "本机规则",
+        "equipment": {
+          "reference_id": 19582,
+          "grade": 12,
+          "slot": 4,
+          "role": "夜蛟",
+          "level_exempt": "2转",
+          "craft_profile": [
+            "11",
+            "力量"
+          ]
+        }
+      },
+      "45476": {
+        "price": 1,
+        "currency": 8774,
         "price_source": "本机规则"
       }
     }

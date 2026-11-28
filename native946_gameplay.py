@@ -77,7 +77,7 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
                        'native946_wilderness' in sys.modules and hasattr(_loaded,'QuestBattle') and
                        _loaded.QuestBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle)
     _minimum=5 if _feature=='native946_guardian_acquisition' else 2 if _feature=='native946_guardian_channels' else 5 if _feature=='native946_skillbooks' else 13 if _feature=='native946_guardian_ui' else 6 if _feature in ('native946_crafting','native946_party','native946_npc_services') else 5
-    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':11,'native946_party':8,'native946_equipment':8,'native946_workshops':10,'native946_skillbooks':4,'native946_npc_quests':15}.get(_feature,0))
+    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':11,'native946_party':8,'native946_equipment':8,'native946_workshops':10,'native946_skillbooks':4,'native946_npc_quests':16}.get(_feature,0))
     if _feature=='native946_task_chain' and _loaded is not None and 'native946_wilderness' in sys.modules:
         _battle_base_stale=hasattr(_loaded,'ChainBattle') and _loaded.ChainBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
     if _feature=='native946_guardian_magic':_minimum=5
@@ -1053,6 +1053,8 @@ class NativeGameplay(BattleActions):
         writes={273,275,5418,5419,739,740,741,3420,3421,748,749,750,752,753,755,767,764,775,796,798,799,803,795,805,807,802,882,883,884,1033,1483,1484,1492,1493,1980,
                 842,843,844,1350,1703,1716,1764,1765,2487,1643,1644,1645,1032,2176,2177,2178,2181,2182,2183,2184,2185,3819}
         writes.update(QUICK_MEDICINE_REQUESTS)
+        from native946_daily_content import NATIVE_BUYS as SANJIE_EXCHANGE_BUYS
+        writes.update(SANJIE_EXCHANGE_BUYS)
         from native946_guardian_chamber import WINDOW_BUY
         writes.add(WINDOW_BUY)
         writes.add(SEND_FIREWORK)
@@ -1165,7 +1167,7 @@ class NativeGameplay(BattleActions):
             return (*(essential if isinstance(essential,tuple) else (essential,) if essential else ()),
                     text_notice('操作已保存，附加面板暂时繁忙，可稍后重新打开。'))
         except StorageBusy as error:
-            if not committed and not _storage_retry and (mid in (SEND_FIREWORK,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES):
+            if not committed and not _storage_retry and (mid in (SEND_FIREWORK,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS):
                 from native946_runtime import METRICS
                 from native946_login import MessageReader
                 METRICS.increment('native_storage_retries');sleep(.004)
@@ -1404,6 +1406,9 @@ class NativeGameplay(BattleActions):
             npc,reward,category=reader.integer(),reader.integer(),reader.integer();reader.finish()
             from native946_npc_services import NpcServices
             return NpcServices(self).restore_pearl(npc,reward,category)
+        from native946_daily_content import NATIVE_BUYS as SANJIE_EXCHANGE_BUYS, receive as sanjie_exchange_buy
+        if mid in SANJIE_EXCHANGE_BUYS:
+            return sanjie_exchange_buy(self,mid,reader)
         if mid==1716:
             npc,kind,amount=reader.integer(),reader.integer(),reader.integer();reader.finish()
             from native946_npc_services import NpcServices

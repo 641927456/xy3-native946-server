@@ -365,6 +365,7 @@ class Progression:
             yield db
 
     def inventory_rows(self, db):
+        from native946_daily_content import RENDE_TOKEN_TYPE, TOKEN_PAGE
         from native946_mall_bags import pages as bag_pages
         from native946_role_baby_tools import pages as baby_pages
         guardian_pages=[]
@@ -374,8 +375,10 @@ class Progression:
         visible_pages=(*inventory_controls.EQUIP_PAGES,*bag_pages(db,self.cid,True),*guardian_pages,*range(25,30),*range(5800,5816),*range(7000,7004),*range(7100,7104),*baby_pages(db,self.cid))
         items=[dict(r) for r in db.execute(
             'SELECT * FROM inventory WHERE character_id=? AND (page IN ('+','.join('?' for _ in visible_pages)+
-            ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in MODERN_ARTIFACTS)+'))) ORDER BY id',
-            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*MODERN_ARTIFACTS))]
+            ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in MODERN_ARTIFACTS)+
+            ')) OR (page=? AND type=?)) ORDER BY id',
+            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*MODERN_ARTIFACTS,
+             TOKEN_PAGE,RENDE_TOKEN_TYPE))]
         from native946_inventory_locks import records as item_locks
         locks=item_locks(db,self.cid)
         for item in items:item.update(locks.get(item['id'],dict(lock=0,lock_block_time=0)))
@@ -831,25 +834,30 @@ class Progression:
 
     def item_packets(self, s=None, *, item_ids=None, pages=None):
         if item_ids is not None and not item_ids:return ()
+        from native946_daily_content import TOKEN_PAGE, TOKEN_VIEW_ID, token_item_view
         from native946_mall_bags import pages as bag_pages
         from native946_temp_inventory import rows as temporary_items
         previous=getattr(self,'_known_item_positions',{})
         with self.transaction(write=False) as db:
             inventory=s['items'] if s is not None else self.inventory_rows(db)
             items = [*inventory, *map(dict, temporary_items(db, self.cid)), *npc_services.warehouse_rows(db, self.cid)]
+            include_token = TOKEN_PAGE in pages if pages is not None else item_ids is None or TOKEN_VIEW_ID in item_ids
+            token = token_item_view(db, self.cid, items) if include_token else None
             if pages is not None:
                 # Include IDs formerly on these pages so the client can clear
                 # a stale grid entry when an item is removed or relocated.
                 item_ids={i['id'] for i in items if i['page'] in pages}
+                if token is not None:item_ids.add(TOKEN_VIEW_ID)
                 item_ids.update(iid for iid,(page,_) in previous.items() if page in pages)
                 if not item_ids:return ()
             if item_ids is not None:items=[i for i in items if i['id'] in item_ids]
             records = self.item_records(db, items)
+            if token is not None:records.append(token)
             quantities = {row['id']:(row['type'],row['amount']) for row in db.execute(
                 'SELECT id,type,amount FROM inventory WHERE character_id=?',(self.cid,))}
             effect_pages = bag_pages(db, self.cid)
-        ids={i['id'] for i in items}
-        positions={i['id']:(i['page'],i['slot']) for i in items}
+        positions={item['id']:(item['page'],item['grid']) for item in records}
+        ids=set(positions)
         known=self.known_items if item_ids is None else self.known_items & item_ids
         relocated={i for i in ids & known if previous.get(i)!=positions[i]}
         # c_item_update deletes the old grid before adding the new one. During

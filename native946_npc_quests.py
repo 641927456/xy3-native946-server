@@ -10,7 +10,7 @@ from time import time,monotonic
 import json
 from collections import deque
 
-REFERENCE_WIRE_VERSION=15
+REFERENCE_WIRE_VERSION=16
 
 from native946_codec import packet, screen_notice, text_notice
 from native946_equipment import DATA
@@ -29,7 +29,7 @@ LOTUS_RULES=json.loads(Path(__file__).with_name('native946_lotus_data.json').rea
 ACTIVITIES.update(LOTUS_RULES)
 GIVERS[tuple(LOTUS_RULES['lotus']['giver'])]='lotus'
 LOTUS_HELP_TARGET=tuple(LOTUS_RULES['lotus_help']['targets'][0][key] for key in ('scene_id','npc_id'))
-from native946_daily_content import DATA as DAILY_CONTENT
+from native946_daily_content import DATA as DAILY_CONTENT, RENDE_TOKEN_TYPE, TOKEN_PAGE, TOKEN_VIEW_ID
 TREASURE=DAILY_CONTENT['treasure']
 ACTIVITIES['treasure']=dict(name='普通藏宝图',level=TREASURE['level'],ascension=0,team=False,
                             limit=TREASURE['limit'],giver=TREASURE['giver'],maps=TREASURE['maps'])
@@ -41,6 +41,8 @@ SANJIE_TIERS=dict(enumerate(SANJIE_DATA['tiers'], 10))
 SANJIE_OPPONENTS=SANJIE_DATA['opponents']
 SANJIE_KITS={12: 6901, 16: 6902}
 QUEST_PAGE=8
+# Quest receipts also hold legacy reference IDs. Keep native currency distinct.
+RENDE_REWARD_REF = -RENDE_TOKEN_TYPE
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
@@ -166,6 +168,7 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
     if kind not in ACTIVITIES or type(level) is not int or level<1 or type(ring) is not int or not 1<=ring<=10:
         raise ValueError('任务奖励参数无效。')
     meta=ACTIVITIES[kind];drops={};points=0
+    policy = DATA['version']
     if kind=='ghost':xp=level*level*(10+ring)//10+rng.randint(500,2000);cash=1+ring*10+rng.randint(1,10)
     elif kind=='king':xp=level*level*ring//4;cash=1+ring*50+rng.randint(1,10)
     elif kind=='heaven':xp=level*level*(40+ring)//40;cash=1+ring*10+rng.randint(1,50)
@@ -193,7 +196,11 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
             final=ring==len(tier['targets'])
             den=tier['denominator'];xp=level*level*(den+ring)//den
             cash=1+ring*10;points=tier['token_points'] if final else 0
-            if final:xp*=2;cash*=2
+            if final:
+                xp*=2;cash*=2
+                if rende := tier.get('rende_reward'):
+                    drops[RENDE_REWARD_REF] = rende['amount']
+                    policy = rende['version']
         else:
             if type(branch) is not int or not 0<=branch<3:raise ValueError('三界令分支无效。')
             target=meta['targets'][branch];den=target['denominator'];xp=level*level*(den+ring)//den
@@ -210,7 +217,7 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
         elif roll<=300:drops[rng.choice(pools[2] if kind=='king' else pools[1])]=1
         else:drops[rng.choice(pools[3] if kind=='king' else pools[2])]=rng.randint(1,7 if kind=='heaven' else 3)
     return dict(experience=xp,gold=cash,guardian_experience=xp*meta['pet_factor'],points=points,drops=drops,rare=rare,
-                policy=DATA['version'],victory=True)
+                policy=policy,victory=True)
 
 
 def settle_reward(db, game, task, ring, receipt_id, value, *, complete_round=True):
@@ -244,9 +251,18 @@ def settle_reward(db, game, task, ring, receipt_id, value, *, complete_round=Tru
 
 
 def deliver(progression,db):
+    from native946_inventory_locks import records
+
     cid=progression.cid;delivered=[]
     for row in db.execute('SELECT * FROM native_npc_pending_items WHERE character_id=? ORDER BY id',(cid,)).fetchall():
-        if row['reference_type']==TREASURE['reference_item']:
+        page=QUEST_PAGE
+        locked=()
+        if row['reference_type']==RENDE_REWARD_REF:
+            mapped=RENDE_TOKEN_TYPE
+            maximum=DAILY_CONTENT['items'][str(mapped)]['max_stack']
+            page=TOKEN_PAGE
+            locked=records(db,cid)
+        elif row['reference_type']==TREASURE['reference_item']:
             mapped=TREASURE['item'];maximum=1
         else:
             mapped=DATA['reward_map'].get(str(row['reference_type']))
@@ -256,16 +272,17 @@ def deliver(progression,db):
         kind=mapped['type'] if isinstance(mapped,dict) else mapped
         remaining=row['amount']
         if maximum>1:
-            for stack in db.execute('SELECT id,amount FROM inventory WHERE character_id=? AND page=8 AND type=? AND amount<? ORDER BY id',(cid,kind,maximum)).fetchall():
+            for stack in db.execute('SELECT id,amount FROM inventory WHERE character_id=? AND page=? AND type=? AND amount<? ORDER BY id',(cid,page,kind,maximum)).fetchall():
+                if stack['id'] in locked:continue
                 add=min(maximum-stack['amount'],remaining);remaining-=add
                 db.execute('UPDATE inventory SET amount=amount+? WHERE id=?',(add,stack['id']))
                 if not remaining:break
         while remaining:
-            occupied={r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=8',(cid,))}
+            occupied={r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=?',(cid,page))}
             slot=next((n for n in range(1,25) if n not in occupied),None)
             if slot is None:break
             amount=min(maximum,remaining);remaining-=amount
-            iid=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,8,?,?)',(cid,kind,slot,amount)).lastrowid
+            iid=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(cid,kind,page,slot,amount)).lastrowid
             if isinstance(mapped,dict):
                 if 'neidan' in mapped:db.execute('INSERT INTO legacy_neidan_items(item_id,kind) VALUES(?,?)',(iid,mapped['neidan']))
                 elif 'equipment' in mapped:
@@ -289,7 +306,12 @@ class Quests:
 
     def pending_text(self,db):
         rows=db.execute('SELECT reference_type,sum(amount) amount FROM native_npc_pending_items WHERE character_id=? GROUP BY reference_type',(self.p.cid,)).fetchall()
-        return '、'.join(DATA['reference_items'].get(str(r['reference_type']),{}).get('name','参考物品'+str(r['reference_type']))+'×'+str(r['amount']) for r in rows) or '无'
+        parts=[]
+        for row in rows:
+            ref=row['reference_type']
+            name='仁德令' if ref==RENDE_REWARD_REF else DATA['reference_items'].get(str(ref),{}).get('name','参考物品'+str(ref))
+            parts.append(f'{name}×{row["amount"]}')
+        return '、'.join(parts) or '无'
 
     def menu(self,npc):
         location=(npc['scene_id'],npc['npc_id'])
@@ -662,6 +684,8 @@ class Quests:
                 if kind=='lotus_help':
                     g.character['gold']=g.progression.snapshot()['gold']
                     replies=(*replies,numbers(695,34,g.character['gold']))
+                if kind=='lotus':
+                    replies=(*replies,*g.progression.item_packets(item_ids={TOKEN_VIEW_ID}))
                 if kit:replies=(*replies,*g.progression.item_packets(pages={QUEST_PAGE}))
                 if g is self.g:result.extend(replies)
                 else:g.party_service.enqueue(g,*replies)
@@ -971,6 +995,12 @@ class QuestBattle(WildBattle):
                         award_captain(db, cid, now)
                     for ref,amount in value['drops'].items():db.execute('INSERT INTO native_npc_pending_items(task_id,character_id,reference_type,amount) VALUES(?,?,?,?)',(self.task['id'],cid,ref,amount))
                     deliver(g.progression,db)
+                    if awarded := value['drops'].get(RENDE_REWARD_REF):
+                        pending=db.execute('SELECT amount FROM native_npc_pending_items '
+                                           'WHERE task_id=? AND character_id=? AND reference_type=?',
+                                           (self.task['id'],cid,RENDE_REWARD_REF)).fetchone()
+                        value['rende_pending']=pending[0] if pending else 0
+                        value['rende_delivered']=awarded-value['rende_pending']
                 for pet in self.state['participants'][cid].values():
                     g.summons.settle(pet['id'], self.id, pet['hp'], pet['mp'], valid,
                                      experience=value['guardian_experience'], neidan_experience=base_guardian * neidan_rate,
@@ -1013,6 +1043,10 @@ class QuestBattle(WildBattle):
                     ending=self.sanjie_tier['task_end_final' if value.get('points') else 'task_end']
                 reward_lines=[f'您获得#G{value["experience"]}#n经验',f'您获得#G{value["gold"]}#n两现金']
                 if value.get('points'):reward_lines.append(f'您获得#G{value["points"]}#n枚三界令')
+                if delivered := value.get('rende_delivered'):
+                    reward_lines.append(f'您获得#G{delivered}#n枚仁德令')
+                if pending := value.get('rende_pending'):
+                    reward_lines.append(f'仁德令×{pending}已暂存，可找宋寒领取。')
                 self.service.enqueue(g,screen_notice('#r'.join(reward_lines)),g.menu(ending,['离开'],npc_id=self.task['npc']),
                                      *g.progression.task_packets())
             else:

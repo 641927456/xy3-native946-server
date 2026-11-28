@@ -113,6 +113,11 @@
       "task_end": "邪气未散，速往下处！",
       "task_end_final": "长安城内邪祟尽除，百姓称快！！！",
       "token_points": 5,
+      "rende_reward": {
+        "amount": 15,
+        "version": "sanjie-changan-rende-local-v1",
+        "source": "本机规则，按用户指定，整轮胜利后各合资格参战队员获15枚。任务归属依据网易2012-10-31维护公告，原版发放数量待核。"
+      },
       "targets": [
         {
           "scene_id": 2001,
