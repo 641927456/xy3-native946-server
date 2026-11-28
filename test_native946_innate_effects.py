@@ -159,6 +159,8 @@ class InnateEffectTests(unittest.TestCase):
         self.assertLess(self.g.battle['enemy_hp'], before)
 
     def test_every_active_skill_uses_the_real_native_request(self):
+        from native946_guardian_magic import target_side
+
         original_active = self.s.active
         with patch.object(self.s, 'active', side_effect=lambda: self.g.battle['pet'] if self.g.battle and self.g.battle.get('pet') else original_active()):
             for skill, rule in ACTIVE.items():
@@ -168,7 +170,7 @@ class InnateEffectTests(unittest.TestCase):
                     battle.update(enemy_hp=100000000, enemy_hpmax=100000000, enemy_defense=0)
                     pet = battle['pet']
                     pet.update(innate_skills=[dict(stunt_id=skill)], mp=10000, mpmax=10000, attack=100, strength=100, mag=100)
-                    target = self.p.cid if rule['element'] == 'support' else 900002
+                    target = self.p.cid if target_side(rule) == 'ally' else 900002
                     if skill == 4899:
                         from native946_role_battle import solo_fighters
                         battle['hp'] = 0
@@ -591,7 +593,6 @@ class InnateEffectTests(unittest.TestCase):
             311: lambda a, t: t['defense'] < 0,
             312: lambda a, t: a['hp'] > 5000,
             314: lambda a, t: t['ReSeal'] < 0,
-            322: lambda a, t: t['role_medicine_percent'] < 0,
             4548: lambda a, t: a['defense'] > 0 and not t['role_buffs'],
             4559: lambda a, t: t['no_revive_until'] == 2,
             4635: lambda a, t: t['defense'] <= -693,

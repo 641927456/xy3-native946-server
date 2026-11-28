@@ -19,6 +19,20 @@ XIANZHI_REDUCTION_PER_MILLE = 150
 CANSHENG_RULES = GUARDIAN_RULES['skills'][str(CANSHENG_YIJIU)]
 CANSHENG_VERIFIED = CANSHENG_RULES['verified_constraints']
 CANSHENG_LOCAL = CANSHENG_RULES['local_battle_rule']
+CANG_LANG = 4968
+YU_SHUI = 4969
+TIANHUO_LIAOYUAN = 4970
+JUHUO_CHENGHUN = 4971
+CANG_LANG_RULES = GUARDIAN_RULES['skills'][str(CANG_LANG)]
+CANG_LANG_VERIFIED = CANG_LANG_RULES['verified_constraints']
+CANG_LANG_LOCAL = CANG_LANG_RULES['local_battle_rule']
+TIANHUO_RULES = GUARDIAN_RULES['skills'][str(TIANHUO_LIAOYUAN)]
+TIANHUO_VERIFIED = TIANHUO_RULES['verified_constraints']
+TIANHUO_LOCAL = TIANHUO_RULES['local_battle_rule']
+SOUL_LIMIT = 2
+SOUL_STATUS = {YU_SHUI: 417, JUHUO_CHENGHUN: 418}
+SOUL_MODIFIERS = {YU_SHUI: {'initiative': 50, 'role_all_reduction': 20},
+                  JUHUO_CHENGHUN: {'role_spell_stack': 50, 'role_all_reduction': 20}}
 
 
 def nums(mid, *values):
@@ -116,10 +130,13 @@ ACTIVE = {
     4899: dict(targets=5, mana=150, element='support', revive_heal=True),
     4906: dict(targets=5, mana=100, element='physical'),
     4909: dict(targets=1, mana=120, element='thunder', hits=2, random_multiplier=True, no_revive=True),
+    CANG_LANG: dict(targets=CANG_LANG_VERIFIED['targets'], mana=CANG_LANG_LOCAL['mana'], element='support'),
 }
+ACTIVE[TIANHUO_LIAOYUAN] = dict(targets=TIANHUO_VERIFIED['targets'], mana=ACTIVE[338]['mana'],
+                               element='fire', hits=TIANHUO_VERIFIED['hits'])
 
 # Reserve entry is handled once by Runtime.flash_guardian after death effects.
-DEATH_SKILLS = {334, 349, 4582, 4619, 4634}
+DEATH_SKILLS = {334, 349, 4001, 4582, 4619, 4634}
 START_SKILLS = {4004, 4005, 4006, 4141, 4631, 4739, 4765, 4806, 4908, 5019}
 ROUND_SKILLS = {332,4583,4619,4656}
 CONTROL_REFLECT = {4734}
@@ -131,6 +148,7 @@ ACTIVE_SKILLS = set(ACTIVE)
 BOOK_PATH = {300,301,302,303,304,305,306,307,308,309,336,337,338,339,365,366,367,369,370,371}
 JING_EFFECTS = {4618,4635,4720,4721,4722,4723,4729,4732,4737,4762}
 ALL_HANDLED = STAT_PASSIVES | ACTIVE_SKILLS | DEATH_SKILLS | START_SKILLS | ROUND_SKILLS | CONTROL_REFLECT | DODGE_SKILLS | NO_REVIVE_SKILLS | INVISIBLE_ON_ATTACK | BOOK_PATH | JING_EFFECTS | {4922,4923} | {310,311,312,314,316,317,319,321,322,323,324,332,334,335,346,348,349,350,351,352,353,354,356,361,4004,4005,4006,4042,4043,4044,4132,4140,4141,4144,4539,4541,4548,4559,4576,4578,4614,4615,4739,4740,4743,4797,4832,4868,4897,4899,4906,4909,4969,4971,5019}
+ALL_HANDLED.update((4655, XINYI_FOLLOW_UP))
 
 
 def stats(row):
@@ -154,6 +172,8 @@ def stats(row):
         if rule and not rule.get('active') and (kind != 308 or calibrated is None):
             for key, amount in book_effects([dict(skill=skill['stunt_id'], level=skill.get('level', 1))]).items():
                 row[key] = row.get(key, 0) + amount
+    from native946_guardian_reactions import stats as reaction_stats
+    reaction_stats(row)
     return row
 
 
@@ -252,6 +272,53 @@ def revive_target_count(pet, rule):
     return rule['revive_targets'] + int(has(pet, ZHONGLING_YUXIU))
 
 
+def tianhuo_description(pet):
+    rule = ACTIVE[TIANHUO_LIAOYUAN]
+    base = elemental_base(pet, TIANHUO_LIAOYUAN)
+    max_bonus = TIANHUO_VERIFIED['max_missing_mana_damage_percent']
+    return (f"对最多{rule['targets']}名敌人造成{rule['hits']}段火法伤害。"
+            f"本机每段基础伤害{base}，按目标缺失法力比例最多额外增加{max_bonus}%，"
+            f"并扣除实际气血伤害{TIANHUO_LOCAL['mana_drain_damage_percent']}%的法力。"
+            f"达到{TIANHUO_VERIFIED['expand_at_fire_souls']}层火魂时，消耗所有火魂并攻击所有敌人。")
+
+
+def cang_lang_description():
+    percent = CANG_LANG_VERIFIED['human_resistance_reduction_per_mille'] / 10
+    return (f"降低一名敌人的人法抗性{percent:g}%，解除其加速。"
+            f"本机抗性降低持续{CANG_LANG_LOCAL['resistance_reduction_rounds']}回合。"
+            f"达到{CANG_LANG_VERIFIED['water_souls_required']}层水魄时，消耗全部水魄，"
+            f"使目标{CANG_LANG_VERIFIED['no_haste_rounds']}回合内无法加速。")
+
+
+def soul_statuses(fighter):
+    return [status for skill, status in SOUL_STATUS.items() if fighter.get('role_stacks', {}).get(str(skill), 0)]
+
+
+def soul_cast(runtime, attacker, *, consumed=None):
+    rounds = attacker.setdefault('role_soul_rounds', {})
+    for skill, modifiers in SOUL_MODIFIERS.items():
+        if not has(attacker, skill):
+            continue
+        key = str(skill)
+        before = attacker['role_stacks'].get(key, 0)
+        if skill == consumed:
+            attacker['role_stacks'].pop(key, None)
+            for buff in list(attacker['role_buffs']):
+                if buff['source'] == skill and buff['key'] in modifiers:
+                    attacker[buff['key']] -= buff['amount']
+                    attacker['role_buffs'].remove(buff)
+            runtime.out.append(nums(2138, attacker['id'], SOUL_STATUS[skill]))
+        elif before < SOUL_LIMIT and rounds.get(skill) != runtime.round:
+            count = before + 1
+            attacker['role_stacks'][key] = count
+            for stat, per_stack in modifiers.items():
+                runtime.buff(attacker, stat, count * per_stack, source=skill, permanent=True, locked=True,
+                             status=stat != 'initiative')
+            if not before:
+                runtime.out.append(nums(2130, attacker['id'], SOUL_STATUS[skill], 0))
+        rounds[skill] = runtime.round
+
+
 def combat_skills(pet):
     result = []
     for skill, rule in ACTIVE.items():
@@ -264,6 +331,10 @@ def combat_skills(pet):
                 description = f"本机最多作用{target_count(pet, skill, rule)}个目标，造成水法和火法伤害。"
             elif skill == DUOMU:
                 description = '自身物理减伤50%，持续2回合。使一名敌人误导1回合，冷却2回合。'
+            elif skill == TIANHUO_LIAOYUAN:
+                description = tianhuo_description(pet)
+            elif skill == CANG_LANG:
+                description = cang_lang_description()
             else:
                 description = '本机规则：最多作用5个目标，造成物理伤害并附加雷、火、风伤害。' if skill == 4906 else '本机规则：'+({'physical':'物理','water':'水系','fire':'火系','wind':'风系','thunder':'雷系','poison':'毒系','support':'辅助'}.get(rule['element'],'混合')+'效果。')
             result.append(dict(skill_id=skill, cost='法力：' + str(rule['mana']), des=description))
@@ -336,29 +407,38 @@ def jing_fire_critical(attacker, target, amount, rng):
     return amount
 
 
-def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage_per_mille=1000,
-              active=True, preserve_numbers=False):
+def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage_per_mille=1000, hits=1,
+              active=True, preserve_numbers=False, base_damage=None, allow_critical=True, critical_rate=0,
+              mana_drain_percent=0):
     elements = family.split('_')
     rule = ACTIVE.get(skill, {})
-    preserve_numbers = preserve_numbers or len(elements) > 1 or rule.get('hits', 1) > 1
-    for element in elements:
+    preserve_numbers = preserve_numbers or len(elements) > 1 or max(hits,rule.get('hits',1)) > 1
+    for element in elements * hits:
         for target in targets:
             if target['hp'] <= 0:
                 continue
-            amount = elemental_base(attacker,skill,multiplier)
+            amount = elemental_base(attacker,skill,multiplier) if base_damage is None else base_damage
             if skill==4539:
                 amount=water_fire_damage(attacker)[int(element=='fire')]
                 amount=amount*(1000+attacker.get('guardian_4539_bonus',0))//1000
             if skill==4906:amount=tai_sui_values(attacker)[1]
+            if skill == TIANHUO_LIAOYUAN:
+                maximum = target.get('mpmax', 0)
+                missing = max(0, maximum - target['mp'])
+                if maximum > 0:
+                    amount += amount * TIANHUO_VERIFIED['max_missing_mana_damage_percent'] * missing // (100 * maximum)
             factor = spirit_factor(attacker)
             if has(attacker, 4732):
                 amount = amount * (100 + runtime.rng.randrange(81)) // 100
             if element == 'water':
                 amount += water_skill_bonus(attacker, target)
-            if element=='fire' and has(attacker,4627) and not has(attacker,4721):
+            if element=='fire' and allow_critical and critical_rate and roll_fire_critical(target,critical_rate,runtime.rng):
+                amount=ordinary_fire_critical_damage(target,amount)
+                runtime.out.append(nums(2162,target['id'],1))
+            elif element=='fire' and allow_critical and has(attacker,4627) and not has(attacker,4721):
                 if roll_fire_critical(target,min(5000,400+attacker.get('mag',0)*23//10),runtime.rng,10000):
                     amount=ordinary_fire_critical_damage(target, amount)
-            if has(attacker, 4721) and element == 'fire':
+            if allow_critical and has(attacker, 4721) and element == 'fire' and not critical_rate:
                 amount = jing_fire_critical(attacker, target, amount, runtime.rng)
             if has(attacker, 4722) and element in ('water', 'fire', 'wind', 'thunder'):
                 amount += 1500 * factor // 1000
@@ -369,6 +449,11 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
             primary_bonus = rule.get('primary_bonus', False) and target is targets[0]
             actual = runtime.damage(attacker, target, amount*damage_per_mille//1000, element,
                                     primary=False, active=active, preserve_numbers=preserve_numbers or primary_bonus)
+            if mana_drain_percent or skill == TIANHUO_LIAOYUAN:
+                percent=TIANHUO_LOCAL['mana_drain_damage_percent'] if skill==TIANHUO_LIAOYUAN else mana_drain_percent
+                drain = actual * percent // 100
+                if drain and target['mp'] > 0:
+                    runtime.mana(target, -drain)
             if element == 'poison' and actual and target['hp'] > 0:
                 target.setdefault('role_dots', []).append(dict(kind='poison', source=attacker['id'], skill=skill,
                     damage=max(1, amount // 3), until=runtime.round + 2))
@@ -381,6 +466,7 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
 
 
 def cast_cansheng_yijiu(runtime, attacker, targets, rule):
+    from native946_guardian_reactions import purifying_heal
     attacker['mp'] -= rule['mana']
     attacker['role_cooldowns'][f'skill:{CANSHENG_YIJIU}'] = runtime.round + rule['cooldown_rounds'] + 1
     runtime.bars(attacker)
@@ -390,7 +476,8 @@ def cast_cansheng_yijiu(runtime, attacker, targets, rule):
 
     remaining = revive_target_count(attacker, rule)
     recovery=residual_recovery(attacker,rule)
-    for ally in sorted(runtime.allies(attacker, dead=True), key=lambda row: row['id']):
+    for index,ally in enumerate(sorted(runtime.allies(attacker, dead=True), key=lambda row: row['id'])):
+        if index==0:purifying_heal(runtime,attacker,ally)
         restored = ally['hpmax'] * recovery // 10000
         if runtime.revive(attacker, ally, restored):
             remaining -= 1
@@ -410,12 +497,20 @@ def cast(runtime, game, attacker, target_id, skill):
         candidates = [source, *(target for target in candidates if target is not source)]
         target_id = source['id']
     count=target_count(attacker,skill,rule)
+    consumed = None
+    stacks = attacker['role_stacks']
+    if skill == TIANHUO_LIAOYUAN and stacks.get(str(JUHUO_CHENGHUN), 0) >= TIANHUO_VERIFIED['expand_at_fire_souls']:
+        consumed = JUHUO_CHENGHUN
+        count = len(candidates)
+    if skill == CANG_LANG and stacks.get(str(YU_SHUI), 0) >= CANG_LANG_VERIFIED['water_souls_required']:
+        consumed = YU_SHUI
     extra=attacker.get('new_neidan_power',{}).get(278,0)
     if skill in (4043,4615) and extra and runtime.rng.randrange(10000)<extra:count+=1
     targets = sorted(candidates, key=lambda row: (row['id'] != target_id, row['id']))[:count]
     if not targets and not rule.get('revive_heal'):
         raise ValueError('当前没有可以施法的目标。')
     if skill == CANSHENG_YIJIU:
+        soul_cast(runtime, attacker)
         cast_cansheng_yijiu(runtime, attacker, targets, rule)
         return True
     if rule.get('revive_heal'):
@@ -424,6 +519,7 @@ def cast(runtime, game, attacker, target_id, skill):
         primary = next((row for row in allies if row['id'] == target_id and row['hp'] <= 0), allies[0] if allies else None)
         if primary is None or primary['hp'] > 0:
             raise ValueError('没有需要复活的目标。')
+        soul_cast(runtime, attacker)
         attacker['mp'] -= rule['mana']
         runtime.bars(attacker)
         runtime.group(attacker, [primary], skill)
@@ -435,6 +531,7 @@ def cast(runtime, game, attacker, target_id, skill):
         runtime.bars(attacker)
         runtime.end()
         return True
+    soul_cast(runtime, attacker, consumed=consumed)
     attacker['mp'] -= rule['mana']
     mana_transfer = None
     if rule.get('transfer_mana'):
@@ -453,16 +550,16 @@ def cast(runtime, game, attacker, target_id, skill):
         for target in targets:
             runtime.apply_misdirection(attacker, target)
         attacker['role_cooldowns'][f'skill:{skill}'] = runtime.round + rule['cooldown_rounds']
-    if has(attacker, 4969):
-        count = min(10, attacker.get('role_stacks', {}).get('4969', 0) + 1)
-        attacker['role_stacks']['4969'] = count
-        runtime.buff(attacker, 'initiative', count * 50, 99, 4969)
-        runtime.buff(attacker, 'role_all_reduction', count * 20, 99, 4969)
-    if has(attacker, 4971):
-        count = min(10, attacker.get('role_stacks', {}).get('4971', 0) + 1)
-        attacker['role_stacks']['4971'] = count
-        runtime.buff(attacker, 'role_spell_stack', count * 50, 99, 4971)
-        runtime.buff(attacker, 'role_all_reduction', count * 20, 99, 4971)
+    if skill == CANG_LANG:
+        for target in targets:
+            for key in ('ReSeal', 'ReDisorder', 'ReFaint'):
+                runtime.buff(target, key, -CANG_LANG_VERIFIED['human_resistance_reduction_per_mille'],
+                             CANG_LANG_LOCAL['resistance_reduction_rounds'], skill)
+            runtime.remove_buffs(target, lambda buff: buff['key'] == 'initiative' and buff['amount'] > 0
+                                 and buff.get('status', True))
+            if consumed == YU_SHUI:
+                target['controls']['no_haste'] = runtime.round + CANG_LANG_VERIFIED['no_haste_rounds'] - 1
+                runtime.out.append(nums(2130, target['id'], 416, 0))
     family = rule['element']
     if rule.get('random_targets'):
         hits = {}
@@ -500,7 +597,7 @@ def cast(runtime, game, attacker, target_id, skill):
                 if target['hp'] > 0:
                     runtime.shock(attacker, target)
     elif family != 'support':
-        elemental(runtime, attacker, targets, skill, family)
+        elemental(runtime, attacker, targets, skill, family, hits=rule.get('hits', 1))
     if family != 'physical' and (live:=[target for target in targets if target['hp']>0 and not target.get('removed')]):
         if echo_spell(runtime,attacker,skill):
             runtime.end()
@@ -514,9 +611,8 @@ def cast(runtime, game, attacker, target_id, skill):
     if mana_transfer is not None:
         runtime.mana(*mana_transfer)
     if rule.get('team_buff'):
-        allies = runtime.allies(attacker)[:rule['targets']]
         kind = rule['team_buff']
-        for ally in allies:
+        for ally in targets:
             if kind == 'defense': runtime.buff(ally, 'defense', 200, 3, skill)
             elif kind == 'mana_regen': runtime.buff(ally, 'role_mana_regen', 100, 3, skill)
             elif kind == 'human_damage': runtime.buff(ally, 'role_damage_percent', 200, 2, skill)
@@ -636,8 +732,6 @@ def after_damage(runtime, attacker, defender, actual, family):
     if has(attacker, 314) and family == 'physical' and runtime.rng.randrange(1000) < 400:
         for key in ('ReSeal', 'ReDisorder', 'ReFaint'):
             runtime.buff(defender, key, -100, 3, 314)
-    if has(attacker, 322) and runtime.rng.randrange(1000) < 400:
-        runtime.buff(defender, 'role_medicine_percent', -500, 3, 322)
     if has(attacker, 4635) and family == 'physical' and runtime.rng.randrange(1000) < 596:
         runtime.buff(defender, 'defense', -693, 5, 4635)
         runtime.buff(defender, 'PhyAbsorbDegree', -105, 5, 4635)
@@ -702,6 +796,9 @@ def prepare(runtime, fighter):
                              XIANZHI_REDUCTION_ROUNDS, XIANZHI_BAOHUN)
         if has(fighter,4908):
             fighter['role_shields'].update(bell_physical=1,bell_element=1,bell_control=1)
+        if fighter.get('kind')=='pet':
+            from native946_guardian_reactions import entering
+            entering(runtime,fighter)
     if has(fighter,4765) and 'peach' not in fighter['role_shields']:
         fighter['role_shields']['peach']=2 if has_ascended_180(fighter,4765) else 1
     if has(fighter, 4141):
@@ -743,6 +840,12 @@ def end_round(runtime, fighter):
 
 
 def death_effect(runtime, attacker, victim, skill):
+    if skill==4001:
+        from native946_guardian_reactions import RULES, chance
+        if victim.get('role_last_damage_family') in ('poison','pure_poison') or not chance(runtime,skill):return False
+        restored=runtime.revive(victim,victim,victim['hpmax']*RULES[skill]['recovery_percent']//100)
+        if restored:victim.setdefault('innate_death_used',[]).append(skill)
+        return restored
     if skill==4619:
         if victim.get('role_last_damage_family') == 'poison':
             return False

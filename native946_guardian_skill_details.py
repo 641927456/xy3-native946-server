@@ -7,6 +7,7 @@ from native946_innate_effects import (
     echo_chance, elemental_base, intimacy_heal, jing_fire_bonuses, physical_per_mille, residual_recovery,
     resistance_pierce, revive_target_count,
     spell_strengthening, stunt_scale, tai_sui_values, target_count, water_fire_damage, xianzhi_shield_basis_points,
+    CANG_LANG, TIANHUO_LIAOYUAN, cang_lang_description, tianhuo_description,
 )
 
 ABSORB_SKILLS=(4714,4715,4716,4717,4718,4719,4727)
@@ -28,7 +29,6 @@ FIXED_ARGUMENTS = {
 LOCAL_DETAILS = {
     319:'进行一次物理攻击，随后对存活的目标施放本机震慑。震慑按目标当前气血和法力结算，受抗震慑影响。',
     321:'消耗100点法力发动。可向选定队友转移最多100点法力，受其缺失法力限制，转出的法力同时从守护扣除。',
-    322:'伤害命中时有40%概率令目标的药品恢复效果降低50%，持续3回合。',
     323:'最多为本方3个存活单位增加200点物理防御，持续3回合。',
     342:'增加100点风法抗性。本机同时将所受伤害降低20%。',
     350:'为本方1个单位提高20%伤害，持续2回合。原生人法熟练度换算待核实。',
@@ -39,8 +39,8 @@ LOCAL_DETAILS = {
     4739:'入场时给本方存活单位各一层仙法护盾，每层抵挡一次仙法伤害。',
     4755:'进行4至7次物理攻击。攻击达到3000、4500、6000时分别为5、6、7次。另有命中率加成。',
     4797:'力量不低于灵性时有50%概率避开非物理伤害；灵性不低于力量时有50%概率避开物理伤害。',
-    4969:'主动施放特技时获得一层水魄。本机每层增加50点速度及2%减伤，最多叠加10层。',
-    4971:'主动施放特技时获得一层火魂。本机每层增加5%法术伤害及2%减伤，最多叠加10层。',
+    4969:'主动施放特技时获得一层水魄，每回合最多获得一层。本机每层增加50点速度及2%减伤，最多叠加两层。',
+    4971:'主动施放特技时获得一层火魂，每回合最多获得一层。本机每层增加5%法术伤害及2%减伤，最多叠加两层。',
     5019:'入场时为本方存活单位恢复其最大气血的50%，并解除封印、昏睡、混乱、毒伤，以及本机已接入的禁复活、禁道具和部分治疗减益状态。',
 }
 ELEMENT_LABEL={'thunder':'雷','water':'水','fire':'火','wind':'风','poison':'毒'}
@@ -129,6 +129,8 @@ def arguments(pet,entry):
 
 def local_detail(pet,kind):
     if kind in LOCAL_DETAILS:return LOCAL_DETAILS[kind]
+    if kind == CANG_LANG:return cang_lang_description()
+    if kind == TIANHUO_LIAOYUAN:return tianhuo_description(pet)
     if kind==XIANZHI_BAOHUN:
         shield = xianzhi_shield_basis_points(pet) / 100
         reduction = XIANZHI_REDUCTION_PER_MILLE / 10
@@ -160,8 +162,13 @@ def local_detail(pet,kind):
 
 
 def apply_details(pet,rows):
+    from native946_guardian_stunts import RULES, cost_text, description
     for row in rows:
         kind=row['stunt_id']
+        if kind in RULES:
+            row['desc']=description(pet,kind)
+            row['cost']=cost_text(pet,RULES[kind])
+            continue
         values=arguments(pet,row)
         if values is not None:
             # The client formats the native des field with this numeric array.

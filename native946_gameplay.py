@@ -35,7 +35,9 @@ if _innate_training is not None and getattr(_innate_training,'WIRE_VERSION',0)<1
 _mount_stunts=sys.modules.get('native946_mount_stunts')
 if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<2:reload(_mount_stunts)
 _role_battle=sys.modules.get('native946_role_battle')
-if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<3 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<25 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
+if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<4 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<25 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
+_race_fabao_battle=sys.modules.get('native946_race_fabao_battle')
+if _race_fabao_battle is not None and getattr(_race_fabao_battle,'GUARDIAN_SEAL_WIRE_VERSION',0)<1:reload(_race_fabao_battle)
 _bell=sys.modules.get('native946_zhuziguo_bell')
 if _bell is not None and getattr(_bell,'PROTECTION_WIRE_VERSION',0)<1:reload(_bell)
 # The recommendation panel may have imported the old score handler at startup.
@@ -75,7 +77,7 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
                        'native946_wilderness' in sys.modules and hasattr(_loaded,'QuestBattle') and
                        _loaded.QuestBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle)
     _minimum=5 if _feature=='native946_guardian_acquisition' else 2 if _feature=='native946_guardian_channels' else 5 if _feature=='native946_skillbooks' else 13 if _feature=='native946_guardian_ui' else 6 if _feature in ('native946_crafting','native946_party','native946_npc_services') else 5
-    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':11,'native946_party':8,'native946_equipment':8,'native946_workshops':10,'native946_skillbooks':4,'native946_npc_quests':15}.get(_feature,0))
+    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':11,'native946_party':8,'native946_equipment':8,'native946_workshops':10,'native946_skillbooks':4,'native946_npc_quests':16}.get(_feature,0))
     if _feature=='native946_task_chain' and _loaded is not None and 'native946_wilderness' in sys.modules:
         _battle_base_stale=hasattr(_loaded,'ChainBattle') and _loaded.ChainBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
     if _feature=='native946_guardian_magic':_minimum=5
@@ -93,7 +95,7 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
     if _feature=='native946_npc_services':_minimum=25
     if _feature=='native946_book_combat':_minimum=6
     if _feature=='native946_neidan':_minimum=4
-    if _feature=='native946_neidan_legacy':_minimum=8
+    if _feature=='native946_neidan_legacy':_minimum=9
     if _feature=='native946_party':_minimum=31
     if _feature=='native946_guardian_lottery':_minimum=9
     elif _feature in ('native946_guardian_acquisition','native946_guardian_channels'):
@@ -656,15 +658,12 @@ class NativeGameplay(BattleActions):
             return self.queue_order(actor_id,dict(kind='defend',defend=True),replace=existing is not None)
         if existing:return None
         if skill_id!=NORMAL_ATTACK:
-            from native946_guardian_magic import InsufficientGuardianMana,prepared
+            from native946_guardian_magic import InsufficientGuardianMana,prepared,validate_target
             try:
                 if pet:
-                    if target and target not in fighters:raise ValueError('请选择有效的战斗目标。')
                     v=prepared(summon,skill_id)
-                    support=v['element']=='support'
-                    if target not in (0,ENEMY_ID) and (not support or fighters[target]['camp']!=4):
-                        raise ValueError('请选择有效的友方目标。')
-                    order=dict(kind='attack',guardian_skill=skill_id,target=target if support else ENEMY_ID,mana=v['mana'])
+                    validate_target(actor,target,fighters,v)
+                    order=dict(kind='attack',guardian_skill=skill_id,target=target,mana=v['mana'])
                 else:
                     if not target:target=cid if (profile(skill_id) or {}).get('family') in FRIENDLY else ENEMY_ID
                     order=validate_order(actor,skill_id,target,fighters)
@@ -1054,6 +1053,8 @@ class NativeGameplay(BattleActions):
         writes={273,275,5418,5419,739,740,741,3420,3421,748,749,750,752,753,755,767,764,775,796,798,799,803,795,805,807,802,882,883,884,1033,1483,1484,1492,1493,1980,
                 842,843,844,1350,1703,1716,1764,1765,2487,1643,1644,1645,1032,2176,2177,2178,2181,2182,2183,2184,2185,3819}
         writes.update(QUICK_MEDICINE_REQUESTS)
+        from native946_daily_content import NATIVE_BUYS as SANJIE_EXCHANGE_BUYS
+        writes.update(SANJIE_EXCHANGE_BUYS)
         from native946_guardian_chamber import WINDOW_BUY
         writes.add(WINDOW_BUY)
         writes.add(SEND_FIREWORK)
@@ -1166,7 +1167,7 @@ class NativeGameplay(BattleActions):
             return (*(essential if isinstance(essential,tuple) else (essential,) if essential else ()),
                     text_notice('操作已保存，附加面板暂时繁忙，可稍后重新打开。'))
         except StorageBusy as error:
-            if not committed and not _storage_retry and (mid in (SEND_FIREWORK,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES):
+            if not committed and not _storage_retry and (mid in (SEND_FIREWORK,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS):
                 from native946_runtime import METRICS
                 from native946_login import MessageReader
                 METRICS.increment('native_storage_retries');sleep(.004)
@@ -1405,6 +1406,9 @@ class NativeGameplay(BattleActions):
             npc,reward,category=reader.integer(),reader.integer(),reader.integer();reader.finish()
             from native946_npc_services import NpcServices
             return NpcServices(self).restore_pearl(npc,reward,category)
+        from native946_daily_content import NATIVE_BUYS as SANJIE_EXCHANGE_BUYS, receive as sanjie_exchange_buy
+        if mid in SANJIE_EXCHANGE_BUYS:
+            return sanjie_exchange_buy(self,mid,reader)
         if mid==1716:
             npc,kind,amount=reader.integer(),reader.integer(),reader.integer();reader.finish()
             from native946_npc_services import NpcServices
@@ -1971,7 +1975,7 @@ class NativeGameplay(BattleActions):
                 if action=='train':return self.begin_battle()
                 if action=='neidan_menu':
                     self.dialog_actions=['neidan_kit','view_summons','drop_test_neidan']
-                    return self.menu('本机旧内丹采用所提供参考包的经验及部分效果。守护内丹页可查看等级、下一级经验和效果。',
+                    return self.menu('守护内丹页可查看等级、下一级经验和效果。旧内丹的数值采用参考端或本机规则。',
                                      ('领取内丹与圣气丹测试包','打开守护界面','吐出参战守护的一枚测试内丹'))
                 if action=='drop_test_neidan':
                     from native946_neidan_legacy import LegacyNeidan
@@ -1981,7 +1985,7 @@ class NativeGameplay(BattleActions):
                     return self.defer_packets(lambda:(*self.progression.item_packets(),self.summons.neidan_packet(pet['id']),self.menu('内丹已经放回背包，等级降低3级，最低为0级。')))
                 if action=='neidan_kit':
                     from native946_neidan_legacy import LegacyNeidan
-                    granted=LegacyNeidan(self.summons).grant_test_kit()
+                    granted=LegacyNeidan(self.summons).grant_test_kit(expanded=True)
                     return self.defer_packets(lambda:(*self.progression.item_packets(),self.menu(
                         '测试包已发放。道具栏切换使用对象为守护，使用内丹后再使用圣气丹；在守护内丹页查看数值及转换经验。' if granted else '该角色已经领取过内丹测试包。')))
                 if action=='quest':

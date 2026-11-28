@@ -465,15 +465,17 @@ class WildBattle:
                 if reserved>=row['amount']:raise ValueError('该药品数量不足。')
                 order=dict(kind='medicine',item_id=item,target=target,owner=cid,display_item_type=row['type'])
             elif operation==9:
-                from native946_guardian_magic import InsufficientGuardianMana,prepared
+                from native946_guardian_magic import InsufficientGuardianMana,prepared,target_side,validate_target
                 from native946_role_battle import InsufficientHeroMana,validate_order,profile,FRIENDLY
                 friendly=actor['kind']=='hero' and (profile(item) or {}).get('family') in FRIENDLY
-                if not friendly:target=self.recover_spell_target(actor,target)
                 try:
                     if actor['kind']=='pet':
                         v=prepared(actor,item)
+                        if target_side(v)=='enemy':target=self.recover_spell_target(actor,target)
+                        validate_target(actor,target,state['fighters'],v)
                         order=dict(kind='attack',target=target,skill=item,guardian_skill=item,mana=v['mana'])
                     else:
+                        if not friendly:target=self.recover_spell_target(actor,target)
                         if not target:target=actor['id'] if friendly else (self.enemies()[0]['id'] if self.enemies() else 0)
                         order=validate_order(actor,item,target,state['fighters'])
                 except (InsufficientGuardianMana,InsufficientHeroMana):
@@ -482,7 +484,7 @@ class WildBattle:
                     label='守护' if actor['kind']=='pet' else '人物'
                     fallback_notice=notice(label+'法力不足，本次改用普通攻击。')
             else:raise ValueError('当前守护支持普通攻击、防御、用药和已接入的内丹被动。')
-        if order['kind'] in ('attack','capture') and not order.get('skill_id'):
+        if order['kind'] in ('attack','capture') and not (order.get('skill_id') or order.get('guardian_skill')):
             enemy=self.target(order['target']);order['target']=enemy['id']
             if order['kind']=='capture':
                 kind=enemy['guardian_type'];native=DATA['species'].get(str(kind))
@@ -556,6 +558,7 @@ class WildBattle:
         if order['kind']=='summon':
             self.add_pet(g,incoming,hero['slot']+5);hero['role_summon_round']=self.state['round']
             actor=self.current_pet(cid)
+            actor['role_special_entry']=True
             result.append(g.fighter(actor['id'],actor['type'],actor['name'],4,3,actor['slot'],actor['level'],mid=2128))
             result.append(g.battle_vitals_packet(actor))
             from native946_guardian_magic import skills_packet

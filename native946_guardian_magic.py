@@ -20,19 +20,43 @@ def values(pet,row):
                 proc_per_mille=level*(RULE['fire_critical_per_skill_level_tenths'] if row['skill']==338 else RULE['wind_repeat_per_skill_level_tenths'] if row['skill']==339 else 0))
 
 def prepared(pet,skill):
+    from native946_neidan_legacy import active_rule as pill_rule
+    if rule:=pill_rule(pet,skill):return rule
+    from native946_guardian_stunts import active_rule as staged_rule
+    if rule:=staged_rule(pet,skill):return rule
     rule=SKILLS.get(skill)
     row=next((r for r in pet.get('learned_books',[]) if r['skill']==skill),None)
     if row is None and any(r['stunt_id']==skill for r in pet.get('innate_skills',[])):
-        from native946_innate_effects import XINYI_FOLLOW_UP, active_rule
+        from native946_innate_effects import SOUL_STATUS, XINYI_FOLLOW_UP, active_rule
         rule=active_rule(pet,skill)
         if rule is not None:return rule
         from native946_guardian_passives import RULES as PASSIVES
-        if skill == XINYI_FOLLOW_UP or skill in PASSIVES:raise ValueError('这是自动触发的天生被动技能，无须主动施放。')
+        if skill == XINYI_FOLLOW_UP or skill in SOUL_STATUS or skill in PASSIVES:raise ValueError('这是自动触发的天生被动技能，无须主动施放。')
         raise ValueError('该天生技能的战斗效果尚待核实，本次未消耗法力。')
     if row is None or not rule or not rule.get('active'):raise ValueError('守护尚未学会此主动特技。')
     v=values(pet,row)
     if pet['mp']<v['mana']:raise InsufficientGuardianMana()
     return dict(v,skill=skill,element=rule['element'])
+
+
+def target_side(rule):
+    if any(rule.get(key) for key in ('transfer_mana','team_buff','damage_share','revive_heal')):return 'ally'
+    return rule.get('target_side','enemy')
+
+
+def validate_target(actor,target,fighters,rule):
+    if not target:return
+    selected=fighters.get(target)
+    side=target_side(rule)
+    if selected is None or selected.get('removed'):
+        raise ValueError('请选择有效的战斗目标。')
+    ally=selected['camp']==actor['camp']
+    if (side=='ally' and not ally) or (side=='enemy' and ally) or (side=='self' and target!=actor['id']):
+        raise ValueError('请选择符合该特技要求的目标。')
+    if selected['hp']<=0 and not ((rule.get('revive') or rule.get('revive_heal')) and ally):
+        raise ValueError('请选择仍在场的战斗目标。')
+    if rule.get('transfer_hp') and selected['id']==actor['id']:
+        raise ValueError('请选择其他友方单位。')
 
 def combat_skills(pet):
     if not pet:return []
@@ -40,8 +64,12 @@ def combat_skills(pet):
                  des='基础伤害：'+str(values(pet,row)['damage'])+'；最多作用'+str(values(pet,row)['targets'])+'个目标。')
             for row in pet.get('learned_books',[]) if SKILLS[row['skill']].get('active')]
     from native946_innate_effects import combat_skills as innate_combat_skills
+    from native946_neidan_legacy import combat_skills as pill_combat_skills
+    from native946_guardian_stunts import combat_skills as staged_combat_skills
     existing={row['skill_id'] for row in result}
     result.extend(row for row in innate_combat_skills(pet) if row['skill_id'] not in existing)
+    result.extend(pill_combat_skills(pet))
+    result.extend(staged_combat_skills(pet))
     return result
 
 def skills_packet(pet):return packet(2149,['number',('array','attack_skill_info')],[pet['id'],combat_skills(pet)])

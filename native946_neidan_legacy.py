@@ -1,17 +1,19 @@
-"""Local legacy-pill test profile recovered from the supplied DH3HSH package.
-
-Native 946 IDs and packet layouts, third-party balance. New 2026 pills and
-legacy effects with different native meanings are deliberately excluded.
-"""
+"""946 legacy pills with reference and local numerical profiles."""
 import json
 import math
 from pathlib import Path
 from native946_codec import packet
 from native946_neidan import LEVEL_CAPS
-REFERENCE_WIRE_VERSION=8
+REFERENCE_WIRE_VERSION=9
 
 DATA=json.loads(Path(__file__).with_name('native946_neidan_legacy.json').read_text('utf-8'))
 KINDS={int(k):v for k,v in DATA['skills'].items()}
+BALANCE=DATA['additional_balance']
+SACRIFICE={201: ('hp','hp','ReJieti'), 202: ('hp','mp','ReFenguang'),
+           203: ('mp','hp','ReQingmian'), 204: ('mp','mp','ReXiaolou')}
+SPELLS={221:'fire', 222:'wind', 223:'thunder'}
+ACTIVE = set(SACRIFICE) | set(SPELLS)
+TEST_KIT_KINDS = (211,212,213,214,231,233,235)
 
 
 def schema(db):
@@ -51,6 +53,8 @@ def grow(row,experience):
 
 def effect(row,pet):
     kind=row['kind'];level=row['level'];rebirth=row['rebirth']
+    if kind in ACTIVE or kind in (224,232,234):
+        return additional_effect(row,pet)
     b=math.floor((math.sqrt(pet['level']*level*.04)*(1+.25*rebirth)+
                   max(0,pet['amity'])**(1/6)*level/50)*1000)
     factor=4e-6 if kind in (211,212,213,214) else 1e-5 if kind==233 else 5e-6
@@ -73,6 +77,98 @@ def effect(row,pet):
         result['counter_count']=6 if s>.51 else 5 if s>.45 else 4 if s>.32 else 3 if s>.17 else 2 if s>.09 else 1
         result['args']=[chance]
     return result
+
+
+def additional_effect(row,pet):
+    kind=row['kind']
+    progress=min(140, row['level']+row['rebirth']*20)
+    enabled=row['energy']>0
+    if kind in SACRIFICE:
+        source, destination, resistance=SACRIFICE[kind]
+        maximum=pet[source+'max']
+        percent=BALANCE['sacrifice_percent']
+        ratio=BALANCE['sacrifice_damage_percent_at_zero']+BALANCE['sacrifice_damage_max_level_gain_percent']*progress//140
+        cost=max(1,maximum*percent//100)
+        damage=BALANCE['sacrifice_fixed_damage']+maximum*ratio//100
+        return dict(enabled=enabled,source=source,destination=destination,resistance=resistance,
+                    mana=cost if source=='mp' else 0,cost=cost,damage=damage,args=[percent,ratio,0])
+    if kind in SPELLS:
+        mana=BALANCE['spell_mana']
+        base=math.floor(296.1572+.0002364957*pet['mpmax']**1.57)
+        damage=base*(100+progress)//100
+        chance=BALANCE['spell_proc_base_percent']+BALANCE['spell_proc_max_level_gain_percent']*progress//140
+        args=[damage,mana,0] if kind==223 else [damage,chance,mana,0]
+        return dict(enabled=enabled,source='mp',destination='hp',element=SPELLS[kind],mana=mana,cost=mana,
+                    damage=damage,chance=chance,args=args)
+    if kind==224:
+        chance=BALANCE['reflect_base_percent']+BALANCE['reflect_max_level_gain_percent']*progress//140
+        percent=BALANCE['reflect_damage_base_percent']+BALANCE['reflect_damage_max_level_gain_percent']*progress//140
+        return dict(enabled=enabled,chance=chance,percent=percent,args=[chance,percent])
+    if kind==232:
+        hit=BALANCE['accuracy_base_points']+BALANCE['accuracy_max_level_gain_points']*progress//140
+        ignore=BALANCE['ignore_counter_base_percent']+BALANCE['ignore_counter_max_level_gain_percent']*progress//140
+        return dict(enabled=enabled,hit=hit,ignore=ignore,args=[hit,ignore])
+    dodge=BALANCE['dodge_base_points']+BALANCE['dodge_max_level_gain_points']*progress//140
+    return dict(enabled=enabled,dodge=dodge,args=[dodge])
+
+
+def equipped_effect(pet,kind):
+    row=next((row for row in pet.get('neidan',()) if row['kind']==kind and row['energy']>0),None)
+    return effect(row,pet) if row else None
+
+
+def active_rule(pet,kind):
+    if kind not in ACTIVE:return None
+    from native946_guardian_magic import InsufficientGuardianMana
+    rule=equipped_effect(pet,kind)
+    if rule is None:raise ValueError('守护尚未装备此内丹，或内丹元气已耗尽。')
+    if rule['source']=='hp' and pet['hp']<=rule['cost']:raise ValueError('守护气血不足，无法施放该内丹。')
+    if pet['mp']<rule['mana']:raise InsufficientGuardianMana()
+    return dict(rule,element=rule.get('element','sacrifice'))
+
+
+def combat_skills(pet):
+    result=[]
+    for row in pet.get('neidan',()):
+        kind=row['kind']
+        if kind not in ACTIVE or row['energy']<=0:continue
+        rule=effect(row,pet)
+        label='气血' if rule['source']=='hp' else '法力'
+        result.append(dict(skill_id=kind,cost=f'{label}：{rule["cost"]}',
+                           des=f'{KINDS[kind]["intro"]} 本机基础伤害：{rule["damage"]}。'))
+    return result
+
+
+def cast(runtime,pet,target_id,kind):
+    rule=active_rule(pet,kind)
+    if rule is None:return False
+    from native946_innate_effects import ordinary_fire_critical_damage, roll_fire_critical, soul_cast
+    from native946_role_battle import RESIST, nums, value
+    enemies=runtime.enemies(pet)
+    target=runtime.misdirection_source(pet) or min(enemies,key=lambda unit:(unit['id']!=target_id,unit['id']),default=None)
+    if target is None:raise ValueError('当前没有可以施法的目标。')
+    soul_cast(runtime,pet)
+    pet[rule['source']]-=rule['cost']
+    runtime.bars(pet)
+    runtime.group(pet,[target],kind)
+    if not runtime.misdirection_blocks(pet,target):
+        element=rule['element']
+        if element=='sacrifice':
+            damage=max(0,rule['damage']-value(target,rule['resistance']))
+            if rule['destination']=='mp':runtime.mana(target,-damage)
+            else:runtime.damage(pet,target,damage,element)
+        else:
+            damage=max(1,rule['damage']-value(target,RESIST[element]))
+            if kind==221 and roll_fire_critical(target,rule['chance'],runtime.rng,100):
+                damage=ordinary_fire_critical_damage(target,damage)
+                runtime.out.append(nums(2162,target['id'],1))
+            repeat=kind==222 and runtime.rng.randrange(100)<rule['chance']
+            for _ in range(1+int(repeat)):
+                if target['hp']<=0:break
+                runtime.damage(pet,target,damage,element,preserve_numbers=repeat)
+            runtime.apply_jade_spell_debuff(pet,[target])
+    runtime.end()
+    return True
 
 
 def raw_list(db,sid):
@@ -121,17 +217,28 @@ class LegacyNeidan:
     def packet(self,sid):
         return packet(716,['number',('array','neidan_info')],[sid,self.records(sid)])
 
-    def grant_test_kit(self):
+    def grant_test_kit(self, *, expanded=False):
         with self.p.transaction() as db:
-            if db.execute('SELECT 1 FROM legacy_neidan_test_grants WHERE character_id=?',(self.p.cid,)).fetchone():return False
+            base_claimed=db.execute('SELECT 1 FROM legacy_neidan_test_grants WHERE character_id=?',(self.p.cid,)).fetchone()
+            extra=()
+            if expanded:
+                db.execute('CREATE TABLE IF NOT EXISTS legacy_neidan_extra_grants ('
+                           'character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE)')
+                if not db.execute('SELECT 1 FROM legacy_neidan_extra_grants WHERE character_id=?',(self.p.cid,)).fetchone():
+                    extra=tuple(sorted(set(KINDS)-set(TEST_KIT_KINDS)))
+            kinds=(*(() if base_claimed else TEST_KIT_KINDS),*extra)
+            if not kinds:return False
             occupied={r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=8',(self.p.cid,))}
             free=[n for n in range(1,25) if n not in occupied]
-            if len(free)<len(KINDS)+1:raise ValueError('领取内丹测试包需要8个背包空格。')
-            for slot,kind in zip(free,KINDS):
+            needed=len(kinds)+int(not base_claimed)
+            if len(free)<needed:raise ValueError(f'领取内丹测试包需要{needed}个背包空格。')
+            for slot,kind in zip(free,kinds):
                 iid=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,6052,8,?,1)',(self.p.cid,slot)).lastrowid
                 db.execute('INSERT INTO legacy_neidan_items(item_id,kind) VALUES(?,?)',(iid,kind))
-            db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,6024,8,?,20)',(self.p.cid,free[len(KINDS)]))
-            db.execute('INSERT INTO legacy_neidan_test_grants VALUES(?)',(self.p.cid,))
+            if not base_claimed:
+                db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,6024,8,?,20)',(self.p.cid,free[len(kinds)]))
+                db.execute('INSERT INTO legacy_neidan_test_grants VALUES(?)',(self.p.cid,))
+            if extra:db.execute('INSERT INTO legacy_neidan_extra_grants VALUES(?)',(self.p.cid,))
             return True
 
     def use(self,sid,item_id):

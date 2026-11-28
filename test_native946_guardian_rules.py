@@ -26,7 +26,7 @@ class GuardianOriginalRuleTests(unittest.TestCase):
         unverified_stunt = next(kind for kind in range(10000, 10100) if kind not in SKILLS)
         from native946_innate_training import REQUESTS as TRAINING_REQUESTS
         for mid,contract in PENDING_REQUESTS.items():
-            if mid==759 or mid in TRAINING_REQUESTS:continue
+            if mid in (759,768) or mid in TRAINING_REQUESTS:continue
             args = [self.sid] + [unverified_stunt] * (len(contract['fields']) - 1)
             result=self.game.receive(mid,MessageReader(b''.join(number(v) for v in args)))
             replies=result if isinstance(result,tuple) else (result,)
@@ -67,8 +67,8 @@ class GuardianOriginalRuleTests(unittest.TestCase):
         self.assertTrue(DATA['skills']['307']['numerical_parameters_from_server'])
         self.assertFalse(any(r['complete_effect_verified'] for r in DATA['skills'].values()))
 
-    def test_ice_seal_keeps_verified_constraints_without_enabling_the_cast(self):
-        from native946_guardian_magic import prepared
+    def test_ice_seal_keeps_verified_constraints_with_local_battle_values(self):
+        from native946_guardian_magic import InsufficientGuardianMana, prepared
 
         rule=DATA['skills']['4151']
         limits=rule['verified_constraints']
@@ -76,9 +76,11 @@ class GuardianOriginalRuleTests(unittest.TestCase):
         self.assertEqual(limits['mana_cost'],'all_current_mana')
         self.assertEqual((limits['target_scope'],limits['target_scope_source_item']),('multiple_enemies',46757))
         self.assertFalse(rule['complete_effect_verified'])
-        pet=dict(innate_skills=[dict(stunt_id=4151)],mp=500,mpmax=500)
-        with self.assertRaisesRegex(ValueError,'尚待核实'):
+        pet=dict(innate_skills=[dict(stunt_id=4151)],mp=249,mpmax=500,hp=100,hpmax=100)
+        with self.assertRaises(InsufficientGuardianMana):
             prepared(pet,4151)
-        self.assertEqual(pet['mp'],500)
+        pet['mp']=250
+        rule=prepared(pet,4151)
+        self.assertEqual((rule['mana'],rule['control_cap'],pet['mp']),(250,700,250))
 
 if __name__=='__main__':unittest.main()

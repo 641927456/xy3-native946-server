@@ -8,7 +8,7 @@ from local_accounts import LocalAccounts
 from native946_characters import Characters
 from native946_gameplay import NativeGameplay
 
-from native946_codec import number
+from native946_codec import SCHEMAS, number
 from native946_login import MessageReader
 from native946_npc_quests import Quests
 from native946_ordinary_treasure import GIVER, ITEM, destination
@@ -98,6 +98,33 @@ class DailyContentTests(unittest.TestCase):
             return db.execute('SELECT sanjie FROM native_npc_quest_wallet WHERE character_id=?',
                               (self.a.character['id'],)).fetchone()[0]
 
+    def native_exchange(self, nid):
+        advanced = nid == 5500
+        expected_mid = 1694 if advanced else 1686
+        replies = self.talk(2001,nid)
+        self.assertEqual(mid(replies[0]),1183)
+        self.assertNotIn(1025,[mid(p) for p in replies])
+        reader = MessageReader(next(p for p in replies if mid(p)==expected_mid)[3:])
+        self.assertEqual(reader.integer(),nid)
+        if not advanced:self.assertEqual(reader.integer(),2)
+        schema = SCHEMAS['advitemexc_item' if advanced else 'excseller_item']
+        rows = [{name:reader.integer() for name,_ in schema} for _ in range(reader.take(1)[0])]
+        reader.finish()
+        return replies, {row['type']:row for row in rows}
+
+    @staticmethod
+    def inventory_packets(packets):
+        result = {}
+        for reply in packets:
+            if mid(reply) not in (786,789):
+                continue
+            reader = MessageReader(reply[3:])
+            readers = {'number':reader.integer,'string':reader.string,'byte':lambda:reader.take(1)[0]}
+            row = {name:readers[kind]() for name,kind in SCHEMAS['item_info']}
+            reader.finish()
+            result[row['id']] = row
+        return result
+
     def accept_sanjie(self, choice):
         self.team()
         for game in self.games:self.buff(game)
@@ -154,24 +181,179 @@ class DailyContentTests(unittest.TestCase):
         self.assertIs(self.a._wild_battle,self.b._wild_battle)
         self.assertEqual(quantities(),[3,3])
 
+    def test_changan_round_grants_rende_once_and_delivers_pending_tokens(self):
+        from native946_daily_content import RENDE_TOKEN_TYPE, TOKEN_PAGE
+        from native946_npc_quests import RENDE_REWARD_REF
+
+        self.accept_sanjie(3)
+        qp = self.b.progression
+        with qp.transaction() as db:
+            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',
+                           [(qp.cid, RENDE_TOKEN_TYPE, TOKEN_PAGE, slot, 9999 if slot < 24 else 9990)
+                            for slot in range(1,25)])
+
+        def balance(game):
+            return sum(i['amount'] for i in game.progression.snapshot()['items']
+                       if i['type']==RENDE_TOKEN_TYPE and i['page']==TOKEN_PAGE)
+
+        full = balance(self.b)
+        for stage, npc in enumerate((4121,4122,4123,4124), 1):
+            task = Quests(self.a).active('sanjie')
+            self.assertEqual((task['ring'], task['npc']), (stage, npc))
+            self.position(self.b, task['scene'], task['x'], task['y'])
+            self.open_npc(task['scene'], npc)
+            self.choose(npc,1)
+            battle = self.a._wild_battle
+            for enemy in battle.enemies():
+                enemy.update(hp=1,hpmax=1,initiative=-10)
+            self.fight(battle)
+            self.assertEqual((balance(self.a), balance(self.b)),
+                             (15,full+9) if stage==4 else (0,full))
+
+        with qp.transaction() as db:
+            pending = db.execute('SELECT amount FROM native_npc_pending_items '
+                                 'WHERE character_id=? AND reference_type=?',
+                                 (qp.cid,RENDE_REWARD_REF)).fetchone()
+            self.assertEqual(pending[0], 6)
+            self.assertIn('仁德令×6', Quests(self.b).pending_text(db))
+            battle.state['settled'] = False
+            battle.settle(db, True)
+            db.execute('DELETE FROM inventory WHERE character_id=? AND type=? AND page=? AND slot=24',
+                       (qp.cid,RENDE_TOKEN_TYPE,TOKEN_PAGE))
+
+        self.a, self.b = self.b, self.a
+        self.open_npc(2001,4102)
+        options = menu(next(p for p in self.choose(4102,2) if mid(p)==1025))[1]
+        claim = options.index('领取暂存任务奖励') + 1
+        packets = self.inventory_packets(self.choose(4102,claim))
+        self.assertTrue(any(row['type']==RENDE_TOKEN_TYPE and row['amount']==6 for row in packets.values()))
+        with qp.transaction(write=False) as db:
+            self.assertNotIn('仁德令', Quests(self.a).pending_text(db))
+        self.a, self.b = self.b, self.a
+        self.assertEqual(balance(self.a), 15)
+        self.svc.drain(self.a)
+        self.native_exchange(5500)
+        self.call(self.a,1714,5500,45476,1,15)
+        self.assertEqual(balance(self.a), 0)
+        self.assertEqual(sum(i['amount'] for i in self.a.progression.snapshot()['items'] if i['type']==45476), 15)
+
     def test_sanjie_exchange_uses_configured_offers_and_debits_once(self):
-        from native946_daily_content import EXCHANGE
+        from native946_daily_content import EXCHANGE, TOKEN_PAGE, TOKEN_TYPE, TOKEN_VIEW_ID
 
         self.set_points(2000)
         choices = self.open_npc(2001, 4102)
         choices = menu(next(p for p in self.choose(4102, choices.index('了解如何做任务') + 1) if mid(p)==1025))[1]
         self.assertIn(2966, [mid(p) for p in self.choose(4102, choices.index('前往吕毅兑换三界令') + 1)])
-        for scene,npc in ((2001,4101),(2006,4220),(2001,5500)):
-            self.assertEqual(self.open_npc(scene,npc)[-1],'离开')
-            offered=[action['item'] for action in self.a.dialog_actions if action['kind']=='sanjie_exchange']
-            self.assertTrue(offered)
-            self.assertTrue(set(offered)<=set(EXCHANGE['npcs'][f'{scene}:{npc}']))
-        choices=self.open_npc(2001,4101)
-        choice=next(i for i,label in enumerate(choices,1) if label.startswith('三千年蟠桃'))
-        self.assertIn(786,[mid(p) for p in self.choose(4101,choice)])
-        self.assertEqual(self.choose(4101,choice),())
+        self.assertEqual(self.open_npc(2006,4220)[-1],'离开')
+        replies, offers = self.native_exchange(4101)
+        self.assertTrue(set(offers)<=set(EXCHANGE['npcs']['2001:4101']))
+        self.assertEqual([offers[6029][field] for field in ('token','needitem','needsumm','summ_rei','summ_grade')],
+                         [33,-1,-1,-1,-1])
+        balance=MessageReader(next(p for p in replies if mid(p)==1698)[3:])
+        self.assertEqual([balance.integer() for _ in range(4)], [4101,2,2000,9999])
+        balance.finish()
+        self.assertIn(786,[mid(p) for p in self.call(self.a,1708,4101,6029,1,-1,-1)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1708,4101,6029,1,-1,-1)])
         self.assertEqual(self.points(),1967)
         self.assertTrue(any(i['type']==6029 for i in self.a.progression.snapshot()['items']))
+
+        replies, offers = self.native_exchange(5500)
+        self.assertEqual(set(offers),{6021,8611,40037,40038,40039,40040,45476})
+        self.assertEqual([offers[8611][field] for field in ('pcount','ptype','cate')],[160,TOKEN_TYPE,1])
+        token=self.inventory_packets(replies)[TOKEN_VIEW_ID]
+        self.assertEqual((token['type'],token['page'],token['amount'],token['can_trade']),
+                         (TOKEN_TYPE,TOKEN_PAGE,1967,0))
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,2,2)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,6029,1,1)])
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,1,13)])
+        self.assertEqual(self.points(),1967)
+        replies=self.call(self.a,1714,5500,8611,1,2)
+        self.assertEqual(self.inventory_packets(replies)[TOKEN_VIEW_ID]['amount'],1647)
+        self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,8611,1,2)])
+        self.assertEqual(self.points(),1647)
+        items=self.a.progression.snapshot()['items']
+        self.assertEqual(sum(i['amount'] for i in items if i['type']==8611),2)
+        self.assertFalse(any(i['type']==TOKEN_TYPE for i in items))
+
+        self.set_points(160)
+        self.native_exchange(5500)
+        self.assertIn(780,[mid(p) for p in self.call(self.a,1714,5500,8611,1,1)])
+        self.assertEqual(self.points(),0)
+
+    def test_native_exchange_equipment_uses_the_current_role_and_persists_stats(self):
+        from native946_characters import ROLES
+        from native946_daily_content import EXCHANGE, ITEMS, exchange_goods
+
+        weapons = set(range(19559, 19583))
+        offered = set()
+        for role_id, role in ROLES.items():
+            kinds = weapons.intersection(exchange_goods(2001, 5500, dict(role, role_id=int(role_id))))
+            self.assertLessEqual(len(kinds), 1)
+            for kind in kinds:
+                self.assertIn(f"【装备角色】{role['name']}#", ITEMS[str(kind)]['desc'])
+            offered.update(kinds)
+        self.assertEqual(offered, weapons)
+
+        role_id = next(int(kind) for kind, row in ROLES.items() if row['name'] == '朱邪铁勒')
+        actor = self.characters.create('daily0', '上品测试', role_id)
+        self.a = NativeGameplay(actor, self.characters, lambda: ())
+        self.buff(self.a)
+        p = self.a.progression
+        self.set_points(6000)
+        _, offers = self.native_exchange(4101)
+        self.assertTrue(set(range(19541, 19550)) <= offers.keys())
+        self.assertEqual(offers[19541]['token'], 2200)
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1708, 4101, 19541, 1, -1, -1)])
+        _, offers = self.native_exchange(5500)
+        self.assertEqual(weapons.intersection(offers), {19567})
+        self.assertEqual(offers[19567]['pcount'], 2500)
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 19559, 1, 1)])
+        self.assertEqual(self.points(), 3800)
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1714, 5500, 19567, 1, 1)])
+        self.assertEqual(self.points(), 1300)
+        state = p.snapshot()
+        for kind, slot in ((19541, 2), (19567, 4)):
+            item = next(item for item in state['items'] if item['type'] == kind)
+            iid = item['id']
+            instance = state['equipment'][iid]
+            self.assertEqual((instance['grade'], instance['slot'], instance['rule_version']),
+                             (12, slot, EXCHANGE['version']))
+            self.assertEqual(instance['requirements']['level_exempt'], '2转')
+            self.assertTrue(instance['properties'])
+            self.call(self.a, 803, item['page'], item['slot'], state['equipment_page'], slot)
+            equipped = next(row for row in p.snapshot()['items'] if row['id'] == iid)
+            self.assertEqual((equipped['page'], equipped['slot']), (state['equipment_page'], slot))
+
+    def test_advanced_exchange_spends_owned_task_tokens_atomically(self):
+        from native946_daily_content import TOKEN_PAGE
+
+        p = self.a.progression
+        self.set_points(10000)
+        with p.transaction() as db:
+            def seed(page, slot, amount):
+                return db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,8774,?,?,?)',
+                                  (p.cid,page,slot,amount)).lastrowid
+            first = seed(TOKEN_PAGE, 1, 2)
+            second = seed(TOKEN_PAGE, 2, 3)
+            locked = seed(TOKEN_PAGE, 3, 2)
+            db.execute("INSERT INTO native_object_locks VALUES(?,'item',?,1,0)", (p.cid,locked))
+            foreign_page = seed(2, 20, 9)
+        replies, offers = self.native_exchange(5500)
+        self.assertEqual((offers[45476]['ptype'], offers[45476]['pcount']), (8774,1))
+        tokens = self.inventory_packets(replies)
+        self.assertEqual((tokens[first]['type'], tokens[first]['page'], tokens[first]['amount']), (8774, TOKEN_PAGE, 2))
+        with patch('native946_inventory_features.give', side_effect=ValueError('背包已满')):
+            self.assertIn(98,[mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 4)])
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 6)])
+        self.assertIn(786, [mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 4)])
+        self.assertIn(98, [mid(p) for p in self.call(self.a, 1714, 5500, 45476, 1, 4)])
+        self.assertEqual(self.points(), 10000)
+        items = p.snapshot()['items']
+        balances = {i['id']:i['amount'] for i in items if i['type']==8774}
+        self.assertEqual(balances, {second:1, locked:2})
+        with p.transaction(write=False) as db:
+            self.assertEqual(db.execute('SELECT amount FROM inventory WHERE id=?', (foreign_page,)).fetchone()[0], 9)
+        self.assertEqual(sum(i['amount'] for i in items if i['type']==45476), 4)
 
     def test_unverified_exchange_is_closed_and_owned_super_map_still_digs(self):
         from native946_inventory_features import give
@@ -232,15 +414,14 @@ class DailyContentTests(unittest.TestCase):
         actor=self.characters.create('daily0','装备测试',113)
         self.a=NativeGameplay(actor,self.characters,lambda:())
         self.set_points(2000)
-        self.open_npc(2001,4101)
-        choice=next(i for i,a in enumerate(self.a.dialog_actions,1) if
-                    a['kind']=='sanjie_exchange' and EXCHANGE['goods'][str(a['item'])].get('equipment'))
-        item=self.a.dialog_actions[choice-1]['item']
+        _, offers=self.native_exchange(4101)
+        item=next(kind for kind in offers if EXCHANGE['goods'][str(kind)].get('equipment'))
+        self.assertNotIn(11740,offers)
+        self.assertNotIn(11630,offers)
         with patch.object(self.a.progression,'free_bag_slot',side_effect=ValueError('背包已满')):
-            self.assertIn(98,[mid(p) for p in self.choose(4101,choice)])
+            self.assertIn(98,[mid(p) for p in self.call(self.a,1708,4101,item,1,-1,-1)])
         self.assertEqual(self.points(),2000)
-        self.open_npc(2001,4101)
-        self.assertIn(786,[mid(p) for p in self.choose(4101,choice)])
+        self.assertIn(786,[mid(p) for p in self.call(self.a,1708,4101,item,1,-1,-1)])
         self.assertEqual(self.points(),100)
         with self.a.progression.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT grade FROM native_equipment e JOIN inventory i ON i.id=e.item_id '
