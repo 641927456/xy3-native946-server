@@ -219,6 +219,7 @@ class BattleActions:
             replies.extend((numbers(4206,0),text_notice('守护已召还。')))
         else:
             pet=self.summons.get(order['summon_id'])
+            pet['role_special_entry']=True
             battle['pet']=pet;battle.setdefault('participants',{})[pet['id']]=pet
             from native946_guardian_magic import skills_packet
             fighter=self.fighter(pet['id'],pet['type'],pet['name'],4,3,6,pet['level'],mid=2128)

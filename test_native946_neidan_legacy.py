@@ -12,7 +12,7 @@ from native946_characters import Characters
 from native946_codec import number
 from native946_gameplay import NativeGameplay,ENEMY_ID,NORMAL_ATTACK
 from native946_login import MessageReader
-from native946_neidan_legacy import LegacyNeidan,grow,threshold,effect,KINDS
+from native946_neidan_legacy import LegacyNeidan,grow,threshold,effect,KINDS,TEST_KIT_KINDS
 from native946_neidan import battle_energy_cost
 from native946_progression import Progression
 from native946_summons import Summons
@@ -45,7 +45,7 @@ class LegacyFormulaTests(unittest.TestCase):
 
     def test_effect_formula_and_native_tooltip_argument_counts(self):
         pet=dict(level=100,amity=50000,mpmax=1000)
-        for kind in KINDS:
+        for kind in TEST_KIT_KINDS:
             row=dict(kind=kind,level=70,rebirth=1,energy=6000)
             e=effect(row,pet)
             self.assertGreater(e['chance'],0)
@@ -54,6 +54,17 @@ class LegacyFormulaTests(unittest.TestCase):
             if kind in (211,212,213,214):
                 self.assertEqual(e['damage'],math.floor(296.1572+.0002364957*1000**1.57))
             row['energy']=0;self.assertFalse(effect(row,pet)['enabled'])
+
+    def test_additional_kinds_fill_native_templates_and_respect_energy(self):
+        pet = dict(hpmax=5000, mpmax=3000)
+        expected_args = {201:3,202:3,203:3,204:3,221:4,222:4,223:3,224:2,232:2,234:1}
+        self.assertEqual(set(expected_args),set(KINDS)-set(TEST_KIT_KINDS))
+        for kind, count in expected_args.items():
+            with self.subTest(kind=kind):
+                row = dict(kind=kind,level=100,rebirth=2,energy=1)
+                self.assertEqual(len(effect(row,pet)['args']),count)
+                self.assertTrue(effect(row,pet)['enabled'])
+                self.assertFalse(effect(dict(row,energy=0),pet)['enabled'])
 
 
 class LegacyStorageTests(unittest.TestCase):
@@ -81,6 +92,12 @@ class LegacyStorageTests(unittest.TestCase):
         self.p.merge([i['id'] for i in before])
         self.assertEqual(before,self.p.snapshot()['items'])
         with self.p.transaction(write=False) as db:self.assertEqual(db.execute('SELECT count(*) FROM legacy_neidan_items').fetchone()[0],7)
+
+    def test_existing_kit_gets_each_new_kind_once(self):
+        self.assertTrue(self.n.grant_test_kit(expanded=True))
+        self.assertFalse(self.n.grant_test_kit(expanded=True))
+        with self.p.transaction(write=False) as db:
+            self.assertEqual({row['kind'] for row in db.execute('SELECT kind FROM legacy_neidan_items')},set(KINDS))
 
     def test_existing_character_login_does_not_wait_for_schema_write_lock(self):
         with closing(sqlite3.connect(self.path)) as blocker:

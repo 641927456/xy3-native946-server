@@ -58,6 +58,8 @@ def reload_modules():
     import native946_hero_page,native946_hero_extra_points,native946_hero_resistance,native946_hero_titles
     import native946_spell_preview
     reload(native946_spell_preview)
+    import native946_guardian_stunts,native946_guardian_reactions,native946_neidan_legacy
+    for module in (native946_guardian_stunts,native946_guardian_reactions,native946_neidan_legacy):reload(module)
     import native946_lineups,native946_role_battle,native946_role_artifacts,native946_role_systems,native946_role_growth,native946_role_arts,native946_role_society,native946_role_city_war,native946_role_baby_tools,native946_role_honors
     for module in (native946_role_battle,native946_role_systems,native946_lineups,native946_role_artifacts,native946_role_growth,native946_role_arts,native946_role_society,native946_role_city_war,native946_role_baby_tools,native946_role_honors):reload(module)
     import native946_combat_control

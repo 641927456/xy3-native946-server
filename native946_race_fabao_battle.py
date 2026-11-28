@@ -5,6 +5,7 @@ from native946_codec import packet
 
 
 COMMAND=5259
+GUARDIAN_SEAL_WIRE_VERSION=1
 COST=5
 COOLDOWN=10
 SKILLS={(1,1):(4857,8),(1,2):(4856,5), (2,1):(4859,8),(2,2):(4858,2.5),
@@ -63,6 +64,8 @@ def submit(state,fighters,cid,reader):
     if not spec or skill!=spec[0]:raise ValueError('当前没有该种族法宝技能。')
     if actor.get('controls',{}).get('faint',0)>=state['round']:
         raise ValueError('昏睡中无法释放种族法宝。')
+    if actor.get('controls',{}).get('seal_artifact',0)>=state['round']:
+        raise ValueError('当前无法施放法宝。')
     if cid in phase['pending'] or phase['ready'].get(cid,0)>state['round']:
         raise ValueError('种族法宝技能还未冷却。')
     if phase['energy']<COST:raise ValueError('队伍玄意值不足。')
@@ -81,7 +84,7 @@ def cast_for_turn(runtime,actor):
     if not queued:return
     skill,rate,tier=queued
     actor['role_cooldowns'][f'skill:{skill}']=phase['ready'][actor['id']]
-    if actor['controls'].get('faint',0)>=runtime.round:return
+    if actor['controls'].get('faint',0)>=runtime.round or actor['controls'].get('seal_artifact',0)>=runtime.round:return
     allies=runtime.allies(actor)
     enemies=runtime.enemies(actor)
     if skill in (4856,4858,4860):

@@ -1613,7 +1613,19 @@
       "name": "沧浪濯心",
       "metadata_present": true,
       "numerical_parameters_from_server": true,
-      "complete_effect_verified": false
+      "complete_effect_verified": false,
+      "verified_constraints": {
+        "source": "946_INFO_SKILL_4968",
+        "classic_announcement": "https://news.17173.com/content/05202026/092401982.shtml",
+        "targets": 1,
+        "human_resistance_reduction_per_mille": 150,
+        "water_souls_required": 2,
+        "no_haste_rounds": 2
+      },
+      "local_battle_rule": {
+        "mana": 80,
+        "resistance_reduction_rounds": 2
+      }
     },
     "4969": {
       "name": "御水凝冰",
@@ -1625,7 +1637,22 @@
       "name": "天火燎原",
       "metadata_present": true,
       "numerical_parameters_from_server": true,
-      "complete_effect_verified": false
+      "complete_effect_verified": false,
+      "verified_constraints": {
+        "source": "946_INFO_SKILL_4970",
+        "classic_announcement": "https://news.17173.com/content/05202026/092401982.shtml",
+        "targets": 5,
+        "hits": 2,
+        "expand_at_fire_souls": 2,
+        "max_missing_mana_damage_percent": 100
+      },
+      "local_battle_rule": {
+        "mana_source": "Innate guardian fire spell 338",
+        "base_damage_source": "Existing innate elemental_base, evaluated at the caster's 4970 skill level",
+        "missing_mana_bonus": "Linear by missing share of maximum mana, reevaluated before each hit",
+        "mana_drain_damage_percent": 10,
+        "mana_drain_source": "Local balance, based on actual HP damage of each hit"
+      }
     },
     "4971": {
       "name": "聚火成魂",

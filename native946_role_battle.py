@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from time import monotonic
 from native946_codec import packet
+from native946_guardian_stunts import STATUS as STUNT_STATUS
 import native946_spell_preview
 
 # Older running hot-reload controllers reload this module before its preview dependency.
@@ -23,7 +24,7 @@ from native946_spell_preview import (
 )
 DATA=json.loads(Path(__file__).with_name('native946_role_combat_data.json').read_text('utf8'))
 RULE=DATA['local_rules'];WIRE_VERSION=25
-GUARDIAN_PASSIVE_WIRE_VERSION=3
+GUARDIAN_PASSIVE_WIRE_VERSION=4
 PRESENTATION_WIRE_VERSION=4
 MEDICINE_WIRE_VERSION=1
 NIUDAO_XIAOSHI = 4592
@@ -46,7 +47,8 @@ ENDURE_ROUNDS = 3
 ELEMENTS=('fire','water','wind','thunder');CONTROLS=('disorder','seal','faint','wenxin','jin_gu','entangle')
 PILL_ELEMENTS = {211: 'wind', 212: 'thunder', 213: 'water', 214: 'fire'}
 RESIST={'fire':'ReFire','water':'ReWater','wind':'ReWind','thunder':'ReThunder','disorder':'ReDisorder','seal':'ReSeal','faint':'ReFaint','gushu':'ReGushu','poison':'RePoison','wenxin':'ReWenxin'}
-STATUS={'faint':36,'disorder':37,'seal':38,'wenxin':40,'jin_gu':53,'entangle':52,'soul_seal':198,'misdirection':339}
+STATUS={'faint':36,'disorder':37,'seal':38,'wenxin':40,'jin_gu':53,'entangle':52,'soul_seal':198,'misdirection':339,'no_haste':416}
+STATUS.update(STUNT_STATUS)
 SHIELD_STATUS={'control_poison':245,'control_sleep':246,'element':191,'physical':192,'endure':170}
 BUFF_STATUS={'initiative':195,'role_reveal':218,'role_reflect':30,'role_heal_reduce':174,'hpmax':248,
              'race_fabao_slash':365,'race_fabao_spell_reduction':366,'race_fabao_physical_reduction':367,
@@ -464,7 +466,9 @@ def input_status_packets(fighters,round):
 
 def control_status_packets(f,round):
     if f.get('removed') or f.get('kind')=='shadow' and f['hp']<=0:return ()
+    from native946_innate_effects import soul_statuses
     statuses={STATUS[key] for key,until in f.get('controls',{}).items() if key in STATUS and until>=round}
+    statuses.update(soul_statuses(f))
     statuses.update(BUFF_STATUS[b['key']] for b in f.get('role_buffs',())
                     if b['key'] in BUFF_STATUS and b['key'].startswith('race_fabao_') and b['until']>=round)
     if f.get('invisible'):statuses.add(45)
@@ -474,13 +478,22 @@ class Runtime:
     def __init__(self,fighters,games,round,rng,state):
         self.fighters=fighters;self.games=games;self.round=round;self.rng=rng;self.state=state;self.out=[]
         self.owner_packets = {cid: [] for cid in games}
+        self._skipped_turns = {}
+        self._schedule = []
         self.sent_power = {}
         self._presentation_actor = None
+        self._presentation_skill = None
+        self._presentation_primary = None
+        self._presentation_count = 0
+        self._guardian_spell_damage = {}
+        self._guardian_reactions = []
         self._pending_anger = {}
         self.protectors = {}
         self.defending = set()
-        for f in fighters.values():self.prepare(f)
-    def prepare(self,f):
+        for f in fighters.values():self.prepare(f,entry=False)
+        from native946_innate_effects import prepare as innate_prepare
+        for f in list(fighters.values()):innate_prepare(self,f)
+    def prepare(self,f,*,entry=True):
         # Units may join after Runtime construction, during another actor's turn.
         f.setdefault('controls',{});f.setdefault('role_buffs',[]);f.setdefault('role_shields',{});f.setdefault('role_stacks',{});f.setdefault('role_cooldowns',{});f.setdefault('role_anger',RULE['anger_start']);f.setdefault('role_stick',0)
         f.setdefault('role_wrath',RULE['wrath_start'])
@@ -489,7 +502,7 @@ class Runtime:
         if f['id'] not in self.sent_power:
             self.sent_power[f['id']] = self.power_values(f)
         from native946_innate_effects import prepare as innate_prepare
-        innate_prepare(self,f)
+        if entry:innate_prepare(self,f)
     def living(self,camp=None,dead=False):return [f for f in self.fighters.values() if not f.get('removed') and (camp is None or f['camp']==camp) and ((f['hp']<=0) if dead else (f['hp']>0))]
     def allies(self,a,dead=False):return self.living(a['camp'],dead)
     def enemies(self,a):
@@ -531,6 +544,7 @@ class Runtime:
         if before:self.out.append(nums(2138,f['id'],45))
     def proc(self,a,skill,mult=1):return bool(level(a,skill) and self.rng.randrange(1000)<min(900,level(a,skill)*RULE['talent_proc_per_grade']*mult))
     def child_level(self,a,skill):
+        if a['controls'].get('seal_child',0)>=self.round:return 0
         b=a.get('role_child') or {};return int(b.get('skills',{}).get(str(skill),0))
     def child_proc(self,a,*skills):
         choices=[(self.child_level(a,k)+(10 if k in ADVANCED else 0),k) for k in skills if self.child_level(a,k)]
@@ -540,6 +554,9 @@ class Runtime:
     def group(self,a,targets,skill,child=False):
         if not targets:return
         self._presentation_actor=a['id']
+        self._presentation_skill=skill
+        self._presentation_primary=targets[0]['id']
+        self._presentation_count=len(targets)
         self.out.append(nums(2126,1));self.out.append(packet(2134 if child else 2157,['number','number',('array','number'),'number'],[a['id'],targets[0]['id'],[t['id'] for t in targets],skill]))
         if not child and a.get('kind')=='hero':
             g=self.games.get(a.get('owner',a['id']))
@@ -547,6 +564,16 @@ class Runtime:
                 from native946_role_growth import color_packet
                 from native946_cosmetics import Cosmetics
                 self.out.extend(color_packet(g,skill));self.out.append(Cosmetics(g).actor_skin(skill))
+    def group_damage(self,actor):
+        if self._presentation_actor!=actor['id']:return False
+        if self._presentation_count>1:return True
+        from native946_guardian_stunts import RULES as STAGED
+        from native946_innate_effects import ACTIVE
+        skill=self._presentation_skill
+        return (bool((profile(skill) or {}).get('group'))
+                or (ACTIVE.get(skill) or STAGED.get(skill) or {}).get('targets',1)>1)
+    def defer_guardian_reaction(self,callback,*args):
+        self._guardian_reactions.append((callback,args))
     def end(self):
         pending=self.__dict__.get('_guardian_deaths',[])
         for item in list(pending):
@@ -556,11 +583,21 @@ class Runtime:
                 self.kill(attacker, victim, active=active, preserve_numbers=preserve_numbers)
         self.out.append(nums(2126,2))
         self._presentation_actor=None
+        self._presentation_skill=None
+        self._presentation_primary=None
+        self._presentation_count=0
         for fid,message in self.__dict__.pop('_presentation_deaths',{}).items():
             if self.fighters[fid]['hp']<=0:self.out.append(message)
         self.out.extend(nums(2158,fid,8,anger) for fid,anger in self._pending_anger.items())
         self._pending_anger.clear()
         self.guardian_deaths()
+        for reflector,target,amount in self.__dict__.pop('_legacy_reflections',()):
+            if target['hp']<=0 or target.get('removed'):continue
+            self.group(reflector,[target],224)
+            self.apply_damage(reflector,target,amount,'reflection',0,active=False)
+            self.end()
+        callbacks,self._guardian_reactions=self._guardian_reactions,[]
+        for callback,args in callbacks:callback(self,*args)
     def guardian_deaths(self):
         pending=self.__dict__.pop('_guardian_deaths',[])
         for attacker,victim,events,active,preserve_numbers in pending:
@@ -614,13 +651,24 @@ class Runtime:
                 else:
                     self.out.append(nums(2158,fighter_id,index,value))
         self.sent_power[fighter_id] = current
-    def buff(self,f,key,amount,duration=3,source=0,permanent=False,locked=False):
+    def buff(self,f,key,amount,duration=3,source=0,permanent=False,locked=False,*,status=True):
+        if key=='initiative' and amount>0 and status and f['controls'].get('no_haste',0)>=self.round:
+            return
+        if key=='initiative' and amount<0 and f.get('role_guardian_slow_immunity'):return
         until=10**9 if permanent else self.round+duration-1
         previous=next((v for v in f['role_buffs'] if v['key']==key and v['source']==source),None)
         if previous:
             f[key]=f.get(key,0)-previous['amount'];f['role_buffs'].remove(previous)
-        f['role_buffs'].append(dict(key=key,amount=int(amount),until=until,source=source,locked=int(locked)));f[key]=f.get(key,0)+int(amount)
-        if amount and key in BUFF_STATUS:self.out.append(nums(2130,f['id'],BUFF_STATUS[key],0))
+        f['role_buffs'].append(dict(key=key,amount=int(amount),until=until,source=source,locked=int(locked),status=status));f[key]=f.get(key,0)+int(amount)
+        if status and amount and key in BUFF_STATUS:self.out.append(nums(2130,f['id'],BUFF_STATUS[key],0))
+    def remove_buffs(self,f,match,*,include_locked=False):
+        for buff in list(f['role_buffs']):
+            if not match(buff) or (buff.get('locked') and not include_locked):continue
+            key=buff['key']
+            f[key]-=buff['amount'];f['role_buffs'].remove(buff)
+            if (key in BUFF_STATUS and buff.get('status',True)
+                    and not any(b['key']==key and b.get('status',True) for b in f['role_buffs'])):
+                self.out.append(nums(2138,f['id'],BUFF_STATUS[key]))
     def buff_value(self,f,key):return sum(b['amount'] for b in f['role_buffs'] if b['key']==key)
     def shield(self,t,family):
         family={'disorder':'control_poison','poison':'control_poison','seal':'control_sleep','faint':'control_sleep'}.get(family,family)
@@ -630,6 +678,10 @@ class Runtime:
             if family in SHIELD_STATUS:self.out.append(nums(2138,t['id'],SHIELD_STATUS[family]))
             return True
         return False
+    def grant_timed_shield(self,t,family,rounds):
+        t['role_shields'][family]=max(1,t['role_shields'].get(family,0))
+        t.setdefault('role_shield_until',{})[family]=self.round+rounds-1
+        self.out.append(nums(2130,t['id'],SHIELD_STATUS[family],0))
     def cleanse(self,a,t,keys):
         cleared=False
         for key in list(t['controls']):
@@ -647,26 +699,32 @@ class Runtime:
     def revive(self,a,t,hp,mp=0):
         from native946_innate_effects import has as has_innate
         if t['hp']>0 or t.get('no_revive_until',0)>=self.round or has_innate(t,4736):return False
+        if t['controls'].get('no_heal',0)>=self.round:return False
         previous_mp=t['mp']
         t['hp']=min(t.get('hp_limit',t['hpmax']),max(1,hp));t['mp']=min(t['mpmax'],max(t['mp'],mp))
+        t.pop('role_tomb',None)
         from native946_zhuziguo_bell import revived
         revived(self.state,t)
         self.__dict__.get('_presentation_deaths',{}).pop(t['id'],None)
         self.out.extend((nums(2145,t['id']),nums(2164,t['id'],t['hp'],1,0)))
         if t['mp']!=previous_mp:self.out.append(nums(2164,t['id'],t['mp']-previous_mp,2,0))
         self.bars(t);return True
+    def requeue_revived(self,target):
+        self._schedule.extend(self._skipped_turns.pop(target['id'],()))
     def mana(self,t,amount):
+        if amount>0 and t['controls'].get('no_mana',0)>=self.round:return 0
         before=t['mp'];t['mp']=max(0,min(t['mpmax'],before+amount));actual=t['mp']-before
         if actual:self.out.append(nums(2164,t['id'],actual,2,0))
         self.bars(t);return actual
     def heal(self,a,t,amount,*,revive=False,restore_limit=0,max_recovery=None):
         from native946_guardian_innate import ZHONGLING_YUXIU
         from native946_innate_effects import has as has_innate
+        if t['controls'].get('no_heal',0)>=self.round:return 0
         if restore_limit:t['hp_limit']=min(t['hpmax'],t.get('hp_limit',t['hpmax'])+restore_limit)
         if t['hp']<=0:
             if not revive:return 0
             return int(self.revive(a,t,amount))*amount
-        before=t['hp'];factor=1000+value(a,'XQAddCureHpP')+value(t,'RoleCureReceivedPercent')
+        before=t['hp'];factor=1000+value(a,'XQAddCureHpP')+value(a,'RoleHealingBonus')+value(t,'RoleCureReceivedPercent')
         factor+=a.get('new_neidan_power',{}).get(284,0)//10
         if has_innate(a,ZHONGLING_YUXIU):factor+=200
         amount=max(0,amount*factor//1000);amount=amount*max(0,1000-t.get('role_heal_reduce',0))//1000
@@ -683,6 +741,9 @@ class Runtime:
             if events:
                 self.__dict__.setdefault('_guardian_deaths',[]).append((a,t,events,active,preserve_numbers))
                 return
+        from native946_innate_effects import soul_statuses
+        from native946_guardian_reactions import killed_target, leaving, try_tomb
+        self.out.extend(nums(2138,t['id'],status) for status in soul_statuses(t))
         t['role_stacks'].clear()
         t['role_death_round']=self.round
         t['role_stick']=0
@@ -691,7 +752,8 @@ class Runtime:
             if b['until']==10**9:t[b['key']]-=b['amount'];t['role_buffs'].remove(b)
         # Native mode 2 lets queued numbers finish on the defeated fighter.
         # The combat roster still removes ordinary monsters at zero HP.
-        exits=t.get('exit_on_defeat')
+        t['role_tomb']=t['kind']=='pet' and try_tomb(self,t)
+        exits=t.get('exit_on_defeat') and not t['role_tomb']
         if exits:t['removed']=True
         die_mode=3 if exits and not preserve_numbers else 2
         death=nums(2142,t['id'],die_mode)
@@ -709,8 +771,10 @@ class Runtime:
                 self.out.extend(stick_packets(a))
         for f in self.fighters.values():
             if f.get('shadow_owner')==t['id']:f['removed']=True;self.out.append(nums(2137,f['id']))
-        if t.get('kind')=='pet' and t.get('role_death_round')==self.round:
+        if t.get('kind')=='pet' and not t['role_tomb']:
+            leaving(self,t,a)
             self.flash_guardian(t)
+        killed_target(self,a,t,active)
         from native946_innate_effects import has,stunt_scale
         if active and a['camp']!=t['camp'] and a['hp']>0 and has(a,4908) and a.get('role_bell_follow_round')!=self.round:
             targets=self.enemies(a)
@@ -749,11 +813,13 @@ class Runtime:
                 self.fighters[incoming['id']]=incoming
                 game.battle['pet']=incoming
                 game.battle['participants'][incoming['id']] = incoming
+            incoming['role_special_entry']=True
             self.owner_packets[owner].append(nums(4206, incoming['id']))
             self.out.append(game.fighter(incoming['id'],incoming['type'],incoming['name'],incoming['camp'],3,incoming['slot'],incoming['level'],mid=2128))
             self.out.append(skills_packet(incoming))
-            self.prepare(incoming)
+            self.prepare(incoming,entry=False)
             self.bars(incoming,initialize=True)
+            self.defer_guardian_reaction(Runtime.prepare,incoming)
             return
     def owner_jade_bonus(self,actor,trait):
         if actor.get('kind')!='hero':return 0
@@ -786,13 +852,17 @@ class Runtime:
         if blocked and not breaks:self.out.append(nums(2144,t['id']));return 0
         if blocked:amount=amount*(10000-defense.get(285,0))//10000
         from native946_innate_effects import before_damage as innate_before_damage
+        from native946_guardian_reactions import before_damage as reaction_before_damage
         amount=innate_before_damage(self,a,t,amount,family)
+        amount=reaction_before_damage(self,a,t,amount,family)
         if amount<=0:return 0
         outgoing=a.get('role_damage_percent',0)+a.get('role_physical_stack' if family=='physical' else 'role_spell_stack',0)
         from native946_guardian_innate import ZHONGLING_YUXIU
         from native946_innate_effects import has as has_innate
         if family in ELEMENTS:
             amount+=self.owner_jade_bonus(a,13)
+            from native946_guardian_reactions import RULES as REACTIONS
+            if has_innate(a,4801):amount+=a['mp']*REACTIONS[4801]['spell_percent_of_mana']//100
             if a.get('role_dragon_rounds'):
                 from native946_innate_effects import dragon_round_bonus
                 outgoing+=a['role_dragon_rounds']*dragon_round_bonus(a)
@@ -852,6 +922,12 @@ class Runtime:
         if level(t,7213):
             available=max(0,t['mp']-t['mpmax']//5);absorbed=min(available,amount*min(500,level(t,7213)*20)//1000);t['mp']-=absorbed;amount-=absorbed
             if absorbed:amount=amount*(10000-defense.get(285,0))//10000
+        if has_innate(t,4801):
+            from native946_guardian_reactions import RULES as REACTIONS
+            rule=REACTIONS[4801]
+            available=max(0,t['mp']-t['mpmax']*rule['mana_floor_percent']//100)
+            absorbed=min(available,amount*rule['damage_absorb_per_mille']//1000)
+            if absorbed:self.mana(t,-absorbed);amount-=absorbed
         share=t.get('role_damage_share',{})
         source=self.fighters.get(share.get('source'))
         if source and source['id']!=t['id'] and source['hp']>0 and not source.get('removed') and share.get('until',0)>=self.round:
@@ -893,6 +969,7 @@ class Runtime:
 
     def apply_damage(self,a,t,amount,family,breaker,*,active=True,preserve_numbers=False):
         from native946_innate_effects import lethal_guard
+        from native946_guardian_reactions import RULES as REACTIONS, after_hit, known
         if family=='physical' or family in ELEMENTS:
             shields=t.get('role_absorb_hp',{})
             for key in sorted(shields):
@@ -902,6 +979,11 @@ class Runtime:
                 if absorbed:
                     amount=amount*(10000-t.get('new_neidan_power',{}).get(285,0))//10000
                 if amount<=0:break
+        if family in ('physical',*ELEMENTS):
+            for skill in (4774,4815):
+                if skill in known(t):
+                    cap=max(15,REACTIONS[skill]['hp_cap_percent']-t.get('strength',0)//200)
+                    amount=min(amount,t['hpmax']*cap//100)
         amount=lethal_guard(self,t,amount)
         t['role_last_damage_family']=family
         floor=int(bool(t.get('capture_training')))
@@ -924,10 +1006,17 @@ class Runtime:
             else:self.heal(a,a,actual//5)
         from native946_innate_effects import after_damage as innate_after_damage
         innate_after_damage(self,a,t,actual,family)
+        after_hit(self,a,t,actual,family,active)
         if actual and family in (*ELEMENTS,'poison') and a['hp']>0:
             life=actual*a.get('new_neidan_power',{}).get(282,0)//10000
             if life:self.heal(a,a,life)
         self.kill(a,t,active=active,preserve_numbers=preserve_numbers)
+        if actual and family!='reflection' and t is not a and t['hp']>0 and a['hp']>0 and t.get('neidan'):
+            from native946_neidan_legacy import equipped_effect
+            pill=equipped_effect(t,224)
+            if pill and self.rng.randrange(100)<pill['chance']:
+                reflected=actual*pill['percent']//100
+                if reflected:self.__dict__.setdefault('_legacy_reflections',[]).append((t,a,reflected))
         if actual and a['id']!=t['id'] and t.get('role_reflect') and a['hp']>0:
             reflected=actual*t['role_reflect']//1000
             if family=='physical':reflected=self.defended_damage(a,reflected)
@@ -947,8 +1036,10 @@ class Runtime:
                     self.out.append(nums(2164,a['id'],-reflected,1,0))
                     self.kill(t,a);self.bars(a)
         self.bars(t);return actual
-    def control(self,a,t,kind,*,primary=True,duration=CONTROL_ROUNDS,base=700):
+    def control(self,a,t,kind,*,primary=True,duration=CONTROL_ROUNDS,base=700,chance_cap=None):
         if self.misdirection_blocks(a,t):return False
+        if kind in ('seal','faint','disorder') and t.get('role_guardian_control_immunity'):
+            self.out.append(nums(2144,t['id']));return False
         if kind=='seal' and t.get('race_fabao_seal_immunity'):
             self.out.append(nums(2144,t['id']));return False
         if self.shield(t,kind) or self.shield(t,'bell_control'):self.out.append(nums(2144,t['id']));return False
@@ -963,6 +1054,7 @@ class Runtime:
         if kind=='disorder' and t.get('kind') in ('pet','enemy'):chance+=level(a,7113)*5
         if kind=='seal' and t.get('kind') in ('pet','enemy'):chance+=level(a,7142)*5
         if kind=='wenxin' and self.pvp(a,t):chance=max(chance,100+level(a,7323)*5)
+        if chance_cap is not None:cap=min(cap,chance_cap)
         chance=max(0,min(cap,chance))
         if kind in ('disorder','seal','faint'):chance=chance*max(0,1000-value(t,'RoleLineupControlResist'))//1000
         if self.rng.randrange(1000)>=chance:self.out.append(nums(2144,t['id']));return False
@@ -984,6 +1076,9 @@ class Runtime:
         if kind=='wenxin' and self.proc(a,7035):self.shock(a,t,primary=primary)
         from native946_innate_effects import after_control as innate_after_control
         innate_after_control(self,a,t)
+        if kind in ('seal','faint','disorder') and a['camp']!=t['camp']:
+            from native946_guardian_reactions import received_spell
+            received_spell(self,a,t,human=True)
         return True
     def shock(self,a,t,primary=True,boost=0):
         if self.misdirection_blocks(a,t):return 0
@@ -1049,10 +1144,11 @@ class Runtime:
         self.state['role_started_round']=self.round
         if self.state.get('role_weather',{}).get('until',self.round)<self.round:self.state.pop('role_weather',None);self.out.append(nums(2172,0))
         for a in list(self.fighters.values()):
-            for b in list(a['role_buffs']):
-                if b['until']<self.round:
-                    a[b['key']]=a.get(b['key'],0)-b['amount'];a['role_buffs'].remove(b)
-                    if b['key'] in BUFF_STATUS and not any(v['key']==b['key'] for v in a['role_buffs']):self.out.append(nums(2138,a['id'],BUFF_STATUS[b['key']]))
+            self.remove_buffs(a,lambda b:b['until']<self.round,include_locked=True)
+            for family, until in list(a.get('role_shield_until',{}).items()):
+                if until<self.round:
+                    a['role_shield_until'].pop(family)
+                    if a['role_shields'].pop(family,0):self.out.append(nums(2138,a['id'],SHIELD_STATUS[family]))
             absorb_expiry = a.get('role_absorb_hp_until', {})
             for skill, until in list(absorb_expiry.items()):
                 if until < self.round:
@@ -1081,7 +1177,7 @@ class Runtime:
             if a.get('role_gushu',{}).get('until',self.round)<self.round:a.pop('role_gushu',None);self.out.append(nums(2138,a['id'],167))
             for dot in list(a.get('role_dots',[])):
                 if dot['until']<self.round:a['role_dots'].remove(dot);continue
-                source=self.fighters.get(dot['source'],a);self.group(source,[a],dot['skill']);self.damage(source,a,dot['damage'],dot['kind'],active=False);self.end()
+                source=self.fighters.get(dot['source'],a);self.group(source,[a],dot['skill']);self.damage(source,a,dot['damage'],dot.get('damage_family',dot['kind']),active=False);self.end()
             if not any(v['kind']=='poison' for v in a.get('role_dots',[])) and a.pop('role_poison_icon',False):self.out.append(nums(2138,a['id'],106))
             if a['hp']<=0:continue
             if a.get('role_mana_regen'):self.mana(a,a['role_mana_regen'])
@@ -1093,6 +1189,9 @@ class Runtime:
             if focus and any(self.pvp(a,t) for t in self.fighters.values() if not t.get('removed')):
                 self.mana(a,a['mpmax']*(50 if focus>=10 else focus)//1000)
             if a.get('kind')=='hero':self.child_begin(a)
+            if a.get('kind')=='pet':
+                from native946_guardian_reactions import round_begin
+                round_begin(self,a)
         from native946_lineups import begin_round as formation_begin
         formation_begin(self)
 
@@ -1217,6 +1316,12 @@ class Runtime:
             if hit['effect']:self.out.append(nums(2162,t['id'],hit['effect']))
             self.damage(a,t,hit['damage'],'physical',active=active)
         self.end()
+        if active and not hit['miss'] and a['hp']>0 and a.get('role_fire_bull_until',0)>=self.round:
+            targets=[unit for unit in self.enemies(a) if unit is not t][:3]
+            if targets:
+                self.group(a,targets,4133)
+                for unit in targets:self.damage(a,unit,a['attack']//2,'physical')
+                self.end()
         combo_chance=min(900,value(a,'RoleLineupCombo')+a.get('role_combo_chance',0))
         for _ in range(max(1,a.get('role_combo_count',0))):
             if a['hp']<=0 or hit['miss'] or t['hp']<=0 or self.rng.randrange(1000)>=combo_chance:break
@@ -1249,7 +1354,7 @@ class Runtime:
         if family != 'cleanse' and not self.action_gushu(a,True):return
         guard_resistance=guard_human_resistance(a,sid) if 81<=sid<=85 else 0
         if meta['source']=='artifact':
-            if a.get('role_no_artifact_until',0)>=self.round:return
+            if max(a.get('role_no_artifact_until',0),a['controls'].get('seal_artifact',0))>=self.round:return
             if sid == LIULI_LAMP:
                 grade = a.get('role_artifacts', {}).get('琉璃灯', 0)
                 if not grade:
@@ -1491,6 +1596,9 @@ class Runtime:
         for a in list(self.fighters.values()):
             from native946_innate_effects import end_round as innate_end_round
             innate_end_round(self,a)
+            if a.get('kind')=='pet':
+                from native946_guardian_reactions import round_end
+                round_end(self,a)
             if a.get('kind')=='hero' and a['hp']>0 and 1710 in a.get('skills',{}) and self.proc(a,7505) and a['role_cooldowns'].get('shadow',0)<=self.round:
                 self.cast(a,1710,a['id'])
         for a in self.fighters.values():
@@ -1512,8 +1620,17 @@ class Runtime:
             self.out.append(packet(2168,['number',('array','number'),('array','number')],[a['id'],list(cds),[max(0,t-self.round) for t in cds.values()]]))
 
     def guardian_cast(self,game,a,target_id,skill):
-        from native946_innate_effects import cast as innate_cast, xinyi_follow_up
-        if innate_cast(self,game,a,target_id,skill):
+        self.cast_guardian_skill(game,a,target_id,skill)
+        if amount:=self._guardian_spell_damage.pop(a['id'],0):
+            from native946_guardian_reactions import after_spell
+            after_spell(self,a,amount)
+
+    def cast_guardian_skill(self,game,a,target_id,skill):
+        from native946_innate_effects import cast as innate_cast, soul_cast, xinyi_follow_up
+        from native946_neidan_legacy import cast as pill_cast
+        from native946_guardian_stunts import cast as staged_cast
+        if self.control_blocked(a,True):return
+        if pill_cast(self,a,target_id,skill) or staged_cast(self,a,target_id,skill) or innate_cast(self,game,a,target_id,skill):
             xinyi_follow_up(self,a,target_id)
             return
         from native946_guardian_magic import prepared,RULE as GR
@@ -1524,6 +1641,7 @@ class Runtime:
             target_id = source['id']
         targets = sorted(enemies, key=lambda t: (t['id'] != target_id, t['id']))[:v['targets']]
         if not targets:return
+        soul_cast(self,a)
         a['mp']-=v['mana']
         self.bars(a)
         if skill==4906:
@@ -1569,13 +1687,14 @@ class Runtime:
         kind=item['type'];t=self.fighters[order['target']]
         effects=medicine_effects(kind)
         if effects:
-            restored=[(attr,min(amount*max(0,1000+t.get('role_medicine_percent',0))//1000,max(0,t[maximum]-t[attr]))) for attr,maximum,amount in effects]
+            restored=[(attr,medicine_delta(t,attr,maximum,amount,self.round)) for attr,maximum,amount in effects]
             if any(amount for attr,amount in restored):
                 consume(db,game.progression.cid,item['id'])
                 from native946_progression import DATA as ITEMS
                 self.out.append(packet(2165,['number','string','number','number'],[a['id'],'使用'+ITEMS['items'][str(kind)]['name'],1,0]))
                 for attr,amount in restored:
-                    if amount:
+                    if amount<0 and attr=='hp':self.apply_damage(a,t,-amount,'medicine',0,active=False)
+                    elif amount:
                         t[attr]+=amount
                         self.out.append(nums(2164,t['id'],amount,1 if attr=='hp' else 2,0))
                 self.bars(t)
@@ -1622,12 +1741,13 @@ class Runtime:
             elif kind==6847:self.buff(target,'role_pierce_flat',3150 if 2001 in active else 2100,3,kind)
             elif kind==6848:self.buff(target,'role_wuli_flat',3000 if 2001 in active else 2000,3,kind)
 
-    def pet_passives(self,pet,target):
+    def pet_passives(self,pet,target,*,kinds=None):
         from native946_neidan_legacy import effect
         from native946_innate_effects import has, jing_fire_critical, water_skill_bonus
         for row in pet.get('neidan',[]):
             if pet['hp']<=0:break
             skill = row['kind']
+            if kinds is not None and skill not in kinds:continue
             element = PILL_ELEMENTS.get(skill)
             if not element and skill not in (231,235):continue
             v=effect(row,pet)
@@ -1651,13 +1771,13 @@ class Runtime:
             if amount:self.group(pet,[subject],skill);self.damage(pet,subject,amount,family);self.end()
     def pet_counter(self,pet,target,used):
         if pet['hp']<=0 or self.control_blocked(pet):return
-        from native946_book_combat import counter_ready
+        from native946_book_combat import counter_ready, ignore_counter
         if target['hp']>0 and counter_ready(pet,used.get(pet['id'],0),self.rng,attacker=target):used[pet['id']]=used.get(pet['id'],0)+1;self.attack(pet,target,active=False)
         from native946_neidan_legacy import effect
         for row in pet.get('neidan',[]):
             if row['kind']!=233:continue
             v=effect(row,pet)
-            if not v['enabled'] or self.rng.random()*100>=v['chance']:continue
+            if not v['enabled'] or self.rng.random()*100>=v['chance']-ignore_counter(target):continue
             for _ in range(v['counter_count']):
                 if pet['hp']<=0 or target['hp']<=0:break
                 self.group(pet, [target], 10)
@@ -1679,6 +1799,13 @@ def weather_reply(state):
     desc=(w.get('name','')+'：本机天气强化对应属性法术，剩余'+str(max(0,w.get('until',0)-state.get('round',1)+1))+'回合。') if w.get('until',0)>=state.get('round',1) else '当前没有天机变天效果。'
     return packet(2133,['string'],[desc])
 
+def medicine_delta(target,attr,maximum,amount,round):
+    controls=target.get('controls',{})
+    if controls.get('medicine_reversal',0)>=round:
+        return -min(target[attr],amount*min(1000,target.get('role_medicine_reverse',0))//1000)
+    if attr=='hp' and controls.get('no_heal',0)>=round:return 0
+    return min(amount*max(0,1000+target.get('role_medicine_percent',0))//1000,max(0,target[maximum]-target[attr]))
+
 def validate_item(db,game,actor,item_id,target,fighters,round):
     from native946_inventory_features import owned
     from native946_progression import medicine_effects
@@ -1690,7 +1817,8 @@ def validate_item(db,game,actor,item_id,target,fighters,round):
     if (t['camp']!=actor['camp'])!=harmful:raise ValueError('请选择敌方目标。' if harmful else '请选择己方目标。')
     effects=medicine_effects(kind)
     if effects:
-        if all(t[attr]>=t[maximum] for attr,maximum,_ in effects):raise ValueError('目标状态已满，无需用药。')
+        if not any(medicine_delta(t,attr,maximum,amount,round) for attr,maximum,amount in effects):
+            raise ValueError('目标当前无需用药或无法恢复。')
     elif str(kind) in DATA['tianji_items']:
         if actor.get('kind')!='hero':raise ValueError('守护不能使用天机成品。')
         if kind>=6834 and actor.get('level',1)<100:raise ValueError('天机成品需人物100级。')
@@ -1712,7 +1840,8 @@ def validate_order(actor,sid,target,fighters):
     if target not in fighters:raise ValueError('目标不在当前战斗中。')
     if sid == LIULI_LAMP:
         if target != actor['id']:raise ValueError('琉璃灯只能对自己施放。')
-        if actor.get('role_no_artifact_until',0)>=actor.get('role_round',1):raise ValueError('当前无法施放法宝。')
+        if max(actor.get('role_no_artifact_until',0),actor.get('controls',{}).get('seal_artifact',0))>=actor.get('role_round',1):
+            raise ValueError('当前无法施放法宝。')
     t=fighters[target];friendly=meta['family'] in FRIENDLY
     if actor.get('role_cooldowns',{}).get('skill:'+str(sid),0)>actor.get('role_round',1):raise ValueError('该技能尚在冷却中。')
     if sid==1710 and actor.get('role_cooldowns',{}).get('shadow',0)>actor.get('role_round',1):raise ValueError('圣心魔影尚在冷却中。')
@@ -1774,9 +1903,12 @@ def play_round(runtime,orders,db,*,battle=None):
         submitted=battle.actor_orders(actor['id']) if battle else [orders.get(actor['id'],{})]
         for target_id in {o['target'] for o in submitted if o.get('kind')=='protect'}:
             runtime.protectors.setdefault(target_id,[]).append(actor)
-    schedule=[(a,index) for a in roster for index in range(battle.action_count(a['id']) if battle else 1)]
-    for a,action_index in schedule:
-        if a['hp']<=0 or a.get('removed') or a.get('kind')=='shadow':continue
+    runtime._schedule=[(a,index) for a in roster for index in range(battle.action_count(a['id']) if battle else 1)]
+    for a,action_index in runtime._schedule:
+        if a.get('removed') or a.get('kind')=='shadow':continue
+        if a['hp']<=0:
+            runtime._skipped_turns.setdefault(a['id'],[]).append((a,action_index))
+            continue
         if not any(f['camp']!=a['camp'] for f in runtime.living()):continue
         if action_index==0 and a['kind']=='hero':cast_for_turn(runtime,a)
         if runtime.control_blocked(a):continue
@@ -1817,6 +1949,15 @@ def play_round(runtime,orders,db,*,battle=None):
                 for joined in runtime.fighters.values():runtime.prepare(joined)
             continue
         if order['kind']=='medicine':runtime.item(game,a,order,db);continue
+        if skill:=order.get('guardian_skill'):
+            from native946_guardian_magic import InsufficientGuardianMana
+            try:runtime.guardian_cast(game,a,order.get('target',0),skill)
+            except InsufficientGuardianMana:pass
+            except ValueError as error:
+                from native946_codec import text_notice
+                local[a['owner']].append(text_notice(str(error)))
+                continue
+            else:continue
         target=runtime.fighters.get(order.get('target',0))
         meta=profile(order.get('skill_id',0))
         from native946_innate_effects import has as has_innate
@@ -1826,13 +1967,7 @@ def play_round(runtime,orders,db,*,battle=None):
             if not candidates:continue
             target=candidates[0]
         if order['kind']=='capture':capture(battle,runtime,a,target,local);continue
-        if order.get('guardian_skill'):
-            from native946_guardian_magic import InsufficientGuardianMana
-            try:runtime.guardian_cast(game,a,target['id'],order['guardian_skill'])
-            except InsufficientGuardianMana:pass
-            except ValueError:continue
-            else:continue
-        elif order.get('skill_id'):
+        if order.get('skill_id'):
             if runtime.cast(a,order['skill_id'],target['id']) is not False:continue
         if order.get('guardian_skill') or order.get('skill_id'):
             if target['camp']==a['camp']:

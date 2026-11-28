@@ -7,13 +7,25 @@ REFERENCE_WIRE_VERSION=7
 
 def involved(*fighters):
     return any(any(305<=r['skill']<=309 for r in f.get('learned_books',[])) or
+               any(r['kind'] in (232,234) and r['energy']>0 for r in f.get('neidan', ())) or
                any(value(f,k) for k in ('AttValue','DodValue','FatalRate','CruelRate','cruel_basis_points','FanjiRate','XQAddHurtHpP','XQSubHurtHpP','RolePhysicalPercent','RolePhysicalExtraHit','RoleArmorBreak')) for f in fighters)
 
 def value(actor,key):return actor.get('cultivation',{}).get(key,0)+actor.get(key,0)
 
 def physical_value(actor,name):
     field,divisor={'hit':('AttValue',1),'dodge':('DodValue',1),'fatal':('FatalRate',10),'cruel':('CruelRate',10),'counter':('FanjiRate',10)}[name]
-    return actor.get('book_'+name,0)+value(actor,field)/divisor
+    total=actor.get('book_'+name,0)+value(actor,field)/divisor
+    if name in ('hit','dodge') and actor.get('neidan'):
+        from native946_neidan_legacy import equipped_effect
+        rule=equipped_effect(actor,232 if name=='hit' else 234)
+        if rule:total+=rule[name]
+    return total
+
+
+def ignore_counter(actor):
+    from native946_neidan_legacy import equipped_effect
+    rule=equipped_effect(actor,232) if actor else None
+    return rule['ignore'] if rule else 0
 
 
 def local_rng(battle,actor,phase):
@@ -53,7 +65,8 @@ def roll(actor,target,rng,*,defend=False):
     damage=damage*max(0,1000-value(target,'XQSubHurtHpP'))//1000
     if value(actor,'RolePhysicalExtraHit'):damage*=1+min(1,value(actor,'RolePhysicalExtraHit'))
     # The native spirit-element bonus explicitly excludes monsters.
-    ae,te=value(actor,'RoleLingElement'),value(target,'RoleLingElement')
+    ae=0 if 'seal_card' in actor.get('controls',{}) else value(actor,'RoleLingElement')
+    te=0 if 'seal_card' in target.get('controls',{}) else value(target,'RoleLingElement')
     if ae and target.get('kind') in ('hero','pet') and target.get('owner'):
         defeats={1:2,2:5,3:4,4:1,5:3};relation=1 if not te or defeats[ae]==te else -1 if defeats.get(te)==ae else 0
         if relation:
@@ -64,6 +77,6 @@ def roll(actor,target,rng,*,defend=False):
 
 def counter_ready(pet,used,rng,*,attacker=None):
     if attacker and attacker.get('book_ignore_counter',0)>0 and rng.randint(1,100)<=min(100,attacker['book_ignore_counter']):return False
-    chance=pet.get('book_counter',0)+value(pet,'FanjiRate')/10
+    chance=pet.get('book_counter',0)+value(pet,'FanjiRate')/10-ignore_counter(attacker)
     maximum=max(pet.get('book_counter_count',0),int(chance>0))
     return pet['hp']>0 and used<maximum and chance>0 and rng.randint(1,100)<=min(100,chance)
