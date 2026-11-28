@@ -4,6 +4,8 @@ Medicine prices use the user-supplied reference package.
 Medical restoration is explicitly free local testing, not official pricing.
 """
 from pathlib import Path
+from itertools import islice
+from random import SystemRandom
 from time import monotonic, time
 import json
 REFERENCE_WIRE_VERSION=25
@@ -37,6 +39,10 @@ SHENGZHU_NPC=(2002,1201)
 WHITE_TIGER_PEARL=6723
 REGRET_STONE=6183
 REGRET_STONE_COST=85
+LAOQIU_NPC = (2039, 3441)
+LAOQIU_OPEN = 226
+LAOQIU_CLAIM = 269
+LAOQIU_RECEIPT = 'laoqiu_level13'
 
 
 def warehouse_rows(db, cid):
@@ -63,6 +69,9 @@ def schema(db):
 
 
 def service_kind(npc):
+    if (npc['scene_id'], npc['npc_id']) == LAOQIU_NPC:return 'laoqiu'
+    from native946_fobao import NPC as FOBAO_NPC
+    if (npc['scene_id'],npc['npc_id'])==FOBAO_NPC:return 'fobao'
     if (npc['scene_id'],npc['npc_id'])==PAWNSHOP_NPC:return 'pawnshop'
     if (npc['scene_id'],npc['npc_id']) in ((2092,4755),(2221,4545),(2436,7630)):return 'gear_bench'
     from native946_school import MASTERS, SCHOOL_LEADERS
@@ -107,12 +116,21 @@ class NpcServices:
             return self._menu(npc['npc_id'], '该NPC为伤害测试',
                               [('测试伤害', dict(kind='arena_practice', op='start')),
                                ('离开', dict(kind='arena_practice', op='leave'))])
+        from native946_ordinary_gems import NPC as ORDINARY_GEM_NPC, menu as ordinary_gem_menu
+        if (npc['scene_id'], npc['npc_id']) == ORDINARY_GEM_NPC:
+            return ordinary_gem_menu(self)
         if (npc['scene_id'], npc['npc_id']) == DOUBLE_TIME_NPC:
             from native946_double_time import MENU
 
             nid = npc['npc_id']
             return self._menu(nid, '#R双倍时间#n可以使你在练功区和许多任务中获得双倍人物和守护经验。',
                               [(label, dict(kind='double_time', op=op)) for label, op in MENU], speaker=nid)
+        from native946_shangyu import NPC as SHANGYU_NPC, MENU as SHANGYU_MENU, DIALOGUE as SHANGYU_DIALOGUE, SESSION as SHANGYU_SESSION
+        if (npc['scene_id'], npc['npc_id']) == SHANGYU_NPC:
+            nid = npc['npc_id']
+            return self._menu(nid, SHANGYU_DIALOGUE,
+                              [(label, dict(kind=SHANGYU_SESSION, op=mode)) for label, mode in SHANGYU_MENU],
+                              speaker=nid)
         from native946_song_fireworks import CLAIM_NPC
         if (npc['scene_id'],npc['npc_id']) == CLAIM_NPC:
             return self._menu(npc['npc_id'],'本机可免费领取一枚烟花·流星落雨，每个账号限领一次，当天有效。',
@@ -168,6 +186,9 @@ class NpcServices:
             result=cultivation_menu(self.g,npc)
             if result is not None:return result
         kind=service_kind(npc);nid=npc['npc_id']
+        if kind=='laoqiu':
+            return self._menu(nid, npc['desc'], [('我来领取老邱的礼物', dict(kind=kind)),
+                                                 ('离开', dict(kind='close_dialogue'))], speaker=nid)
         if kind=='school':
             from native946_school import School
             return School(self.g).menu(npc)
@@ -175,6 +196,11 @@ class NpcServices:
             return self._menu(nid,'圣珠可还原为相应宝物。',[('圣珠还原',{'kind':'shengzhu','op':'open'})])
         if kind=='nice_id' and not self.g.characters.trial_server:
             return self._menu(nid,'可办理靓号选号、收藏和续费。号码和价格来自官网历史记录。',[('我要极品靓号',{'kind':'nice_id','op':'open'})])
+        if kind=='fobao':
+            return self._menu(nid,'佛门至宝（本机规则）。',[
+                ('装备开印',dict(kind=kind,op='open')),('镶嵌或覆盖佛门至宝',dict(kind=kind,op='inlay')),
+                ('蒙尘佛宝开光',dict(kind=kind,op='polish')),('兑换净光佛宝',dict(kind=kind,op='browse')),
+                ('兑换蒙尘佛宝',dict(kind=kind,op='dust'))])
         if kind=='gear_bench':
             label={(2221,4545):'打造守护法宝',(2436,7630):'境宝石镶嵌、合成与兑换'}.get((npc['scene_id'],nid),'首饰镶嵌与开孔')
             choices=[(label,dict(kind=kind,op='open'))]
@@ -186,6 +212,9 @@ class NpcServices:
                     ('本机购买20个钧天玉（20万现金）','ornament_token')))
             if (npc['scene_id'],nid)==(2436,7630):
                 choices.append(('本机购买100个宝石精粹（5000现金）',dict(kind=kind,op='gem_essence')))
+                from native946_gear_enhancements import LABELS
+                choices.extend((label,dict(kind='gear_enhancement',op='open',tab=tab)) for tab,label in LABELS.items())
+                choices.append(('第二套属性与拓印',dict(kind='gear_enhancement',op='plans')))
             return self._menu(nid,'请选择装备服务。',choices)
         if kind=='gear_refinement':
             from native946_refinement import GEAR_NPCS, SUPPLY_CASH
@@ -241,6 +270,11 @@ class NpcServices:
         return self.g.menu(text,[label for label,value in choices],nid,speaker=speaker)
 
     def execute(self,nid,action):
+        from native946_ordinary_gems import ACTION as ORDINARY_GEM_ACTION, execute as ordinary_gem_execute
+        if action['kind'] == ORDINARY_GEM_ACTION:
+            return ordinary_gem_execute(self, nid, action)
+        if action['kind']=='laoqiu':
+            return self.open_laoqiu(nid)
         if action['kind']=='field_trial':
             from native946_field_trials import execute, is_mob
             if action['op']!='close' and not is_mob(nid):self.validate(nid)
@@ -286,7 +320,10 @@ class NpcServices:
             return Marriage(self.g).execute(nid,action['op'])
         if action['kind']=='sanjie_exchange':
             from native946_daily_content import exchange
-            return exchange(self.g,nid,action['item'])
+            return exchange(self.g,nid,action)
+        if action['kind'] == 'shangyu_exchange':
+            from native946_shangyu import execute as shangyu_exchange
+            return shangyu_exchange(self.g, nid, action['op'])
         if action['kind']=='advanced_treasure':
             from native946_activities import unavailable_npc_notice
             return unavailable_npc_notice(self.g,'兑换暂未开放。')
@@ -320,6 +357,12 @@ class NpcServices:
             from native946_npc_quests import Quests
             return Quests(self.g).execute(nid,action)
         kind=action['kind']
+        if kind=='fobao':
+            from native946_fobao import Fobao
+            return Fobao(self.g).npc(nid,action)
+        if kind=='gear_enhancement':
+            from native946_gear_enhancements import GearEnhancements
+            return GearEnhancements(self.g).npc(nid,action)
         if kind=='guardian_ornaments':
             from native946_guardian_ornaments import npc as ornament_npc
             return ornament_npc(self.g,nid,action)
@@ -392,6 +435,56 @@ class NpcServices:
             if action['op']=='open':
                 self.g.npc_service_session=dict(kind=kind,npc=nid,scene=self.g.character['map_id'],expires=monotonic()+600)
                 return (packet(1183,['string'],['dlg_npc_chat']),*self.storage_view(nid))
+
+    def open_laoqiu(self, nid):
+        from native946_role_systems import state
+
+        npc = self.validate(nid, 'laoqiu')
+        close = self.g.close_npc_dialogue()
+        with self.p.transaction(write=False) as db:
+            if state(db, self.p.cid, LAOQIU_RECEIPT):
+                return (close, text_notice('该角色已经领取过老邱的13级五件套。'))
+        self.g.npc_service_session = dict(kind='laoqiu', npc=nid, scene=npc['scene_id'], expires=monotonic()+120)
+        return (close, packet(LAOQIU_OPEN, [], []))
+
+    def claim_laoqiu(self, reader):
+        from native946_characters import ROLES
+        from native946_equipment import LAOQIU, laoqiu_reward_profiles, persist, roll
+        from native946_mall_bags import pages
+        from native946_role_systems import save, state
+
+        direction = LAOQIU['direction_codes'].get(str(reader.take(1)[0]))
+        reader.finish()
+        if direction is None:
+            raise ValueError('请选择一种套装方向。')
+        self._session('laoqiu', LAOQIU_NPC[1])
+        cid = self.p.cid
+        with self.p.transaction() as db:
+            if state(db, cid, LAOQIU_RECEIPT):
+                raise ValueError('该角色已经领取过老邱的13级五件套。')
+            row = db.execute('SELECT role_id FROM characters WHERE id=? AND owner=?', (cid, self.p.owner)).fetchone()
+            role = ROLES.get(str(row[0])) if row else None
+            if role is None:
+                raise ValueError('当前角色的装备资料尚未配齐。')
+            profiles = laoqiu_reward_profiles(role, direction)
+            occupied = {tuple(row) for row in db.execute('SELECT page,slot FROM inventory WHERE character_id=?', (cid,))}
+            available = ((page, slot) for page in pages(db, cid) for slot in range(1, 25)
+                         if (page, slot) not in occupied)
+            slots = tuple(islice(available, len(profiles)))
+            if len(slots) != len(profiles):
+                raise ValueError('请先在物品栏空出至少五格，再找老邱领取。')
+            rng = SystemRandom()
+            granted = []
+            for profile, (page, slot) in zip(profiles, slots):
+                item = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,1)',
+                                  (cid, profile['native_type'], page, slot)).lastrowid
+                properties = profile['properties'] if 'properties' in profile else roll(profile, rng)
+                persist(db, cid, item, profile, properties)
+                granted.append(item)
+            save(db, cid, LAOQIU_RECEIPT, dict(direction=direction, items=granted, claimed_at=int(time())))
+        self.g.last_event = dict(action='laoqiu_claim', direction=direction, items=granted)
+        notice = text_notice(f'领取成功。老邱的{direction}13级五件套已放入物品栏。')
+        return self.g.defer_packets(lambda: (*self.p.item_packets(item_ids=set(granted)), notice), fallback=(notice,))
 
     def _session(self,kind,nid=None):
         s=getattr(self.g,'npc_service_session',None)

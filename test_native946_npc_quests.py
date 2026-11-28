@@ -7,7 +7,7 @@ import json,unittest
 from native946_codec import number,packet
 from native946_login import MessageReader
 from native946_map import load_map
-from native946_npc_quests import Quests,QuestBattle,ACTIVITIES,GIVERS,reward,deliver,day_key,reference_roster
+from native946_npc_quests import Quests,QuestBattle,ACTIVITIES,reward,deliver,day_key,reference_roster
 from native946_progression import Progression
 from native946_world import world
 import test_native946_wilderness_party as wild_fixtures
@@ -184,7 +184,7 @@ class NpcQuestTests(unittest.TestCase):
         self.assertTrue(all(enemy.get('role_last_spell')==53 and enemy['mp']<enemy['mpmax']
                             for enemy in battle.enemies()))
 
-    def test_each_activity_completes_real_combat_and_awards_once(self):
+    def test_party_activities_complete_real_combat_and_award_once(self):
         self.ready(True)
         # Use a party equipped for a full reference ghost-king roster.
         for game in self.games:
@@ -193,7 +193,7 @@ class NpcQuestTests(unittest.TestCase):
                            (game.character['id'],))
             stats=game.progression.snapshot()
             game.progression.set_vitals(stats['hpmax'],stats['mpmax'])
-        for kind in GIVERS.values():
+        for kind in ('ghost', 'king', 'heaven', 'sanjie'):
             Quests(self.a).accept(kind,0);row=Quests(self.a).active(kind);before={g.character['id']:g.progression.snapshot()['experience'] for g in self.games}
             battle=self.start(row,True);self.fight(battle)
             self.assertEqual(battle.state['phase'],'finished')

@@ -68,6 +68,57 @@ class RefinementTests(unittest.TestCase):
         reloaded=Progression(self.path,'npc_owner',self.p.cid)
         self.assertGreater(reloaded.snapshot()['hpmax'],0)
 
+    def test_stellar_native_quote_transaction_combat_and_preserve(self):
+        from native946_daily_content import ESSENCE_GOODS
+        from native946_inventory_features import give
+        from native946_refinement import save
+        from native946_stellar_refinement import CASH, VIM, profile
+
+        self.assertEqual(len([profile(int(kind)) for kind in ESSENCE_GOODS]),22)
+        self.cash(30000)
+        equipment = dict(reference_id=20541,grade=12,slot=4,role='全部',need={},level=1,rebirth=0,durability=1000)
+        with self.p.transaction() as db:
+            for item_type,count in ((31017,1),(6128,1),(6046,1),(6045,1),(20541,1)):
+                give(db,self.p,item_type,count)
+            items = {row['type']:row['id'] for row in db.execute(
+                'SELECT id,type FROM inventory WHERE character_id=?',(self.p.cid,))}
+            equip = items[20541]
+            persist(db,self.p.cid,equip,equipment,{'攻击':100})
+            old = dict(traits=[['DudsAttAll',10,1]],expires=0,lucky=0,attempts=1,pending={})
+            save(db,self.p.cid,equip,old)
+
+        def array(*values):
+            return bytes([len(values)])+b''.join(number(value) for value in values)
+
+        materials = array(equip,items[6128],items[6046],items[6045]),array(1,1,1,1)
+        initial = self.p.snapshot()
+        self.assertEqual(ids(self.request(807,0,items[31017])),{219,98})
+        quoted = self.request(259,2,array(items[6045]),array(1),self.p.cid)
+        self.assertEqual(ids(quoted),{198})
+        reader = MessageReader(quoted[1:])
+        self.assertEqual(tuple(reader.integer() for _ in range(3)),(VIM,CASH,130))
+        reader.finish()
+        self.assertEqual(ids(self.request(253,3,*materials)),{217,98})
+        self.assertEqual(ids(self.request(277,2,*materials)),{217})
+        self.assertEqual(self.saved(equip),old)
+        self.assertEqual(self.p.snapshot()['gold'],initial['gold'])
+        with patch('native946_stellar_refinement.randbelow',side_effect=(0,99)):
+            self.assertIn(218,ids(self.request(253,3,*materials)))
+        self.assertEqual(self.saved(equip)['traits'],[['EquipElementThunder',25,1]])
+        self.assertEqual(self.p.snapshot()['gold'],initial['gold']-CASH)
+        self.assertEqual(self.p.snapshot()['vim'],initial['vim']-VIM)
+        for item_type in (31017,6128,6046,6045):
+            self.assertEqual(self.amount(item_type),0)
+        self.assertEqual(ids(self.request(253,3,*materials)),{217,98})
+        self.assertIn('加强雷法伤害 +25'.encode('gb18030'),self.p.item_description(equip))
+        from native946_refinement import bonuses
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(bonuses(db,self.p.cid,[{'id':equip,'page':1}],1)[1],{'EquipElementThunder':25})
+        self.assertIn(217,ids(self.request(2702,equip)))
+        self.assertEqual(self.saved(equip),dict(old,attempts=2))
+        self.assertIn(98,ids(self.request(2702,equip)))
+        self.assertEqual(self.p.snapshot()['gold'],initial['gold']-CASH)
+
     def test_halo_native_packet_choice_extension_transfer_and_atomic_failure(self):
         self.cash(900000)
         ding=self.add(46782,8)

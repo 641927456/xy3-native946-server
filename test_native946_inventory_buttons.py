@@ -47,7 +47,8 @@ class InventoryButtonTests(unittest.TestCase):
         self.assertEqual([(i['amount'],i['lock']) for i in stack],[(5,1)])
     def test_native_discard_deletes_only_the_owned_bag_item(self):
         g=self.game();g.progression.item_packets();reply=self.send(g,798,1)
-        self.assertIn(780,[mid(p) for p in reply]);self.assertNotIn(1,{i['id'] for i in g.progression.snapshot()['items']})
+        self.assertEqual([mid(p) for p in reply],[780]);self.assertNotIn(1,{i['id'] for i in g.progression.snapshot()['items']})
+        self.assertEqual(mid(self.send(g,798,1)),98)
         g.progression.move_item(4,3,3);self.assertEqual(mid(self.send(g,798,4)),98)
         self.assertEqual(mid(self.send(g,798,9999999)),98)
     def test_time_lock_requires_ten_day_wait_and_code_after_application(self):

@@ -60,8 +60,12 @@ def carried_count(db, cid):
 def validate_stock(db, owner, pet):
     from native946_inventory_locks import records
 
-    if pet['grant_key'] == 'starter':
-        raise ValueError('本机新手守护不可上架。')
+    from native946_player_market import HOLD_ERROR, is_held
+
+    if pet['grant_key'] == 'starter' or pet['grant_key'].startswith(('auction-bound:','guardian-lottery:')):
+        raise ValueError('此绑定守护不可在守护商铺上架。')
+    if is_held(db,2,pet['id']):
+        raise ValueError(HOLD_ERROR)
     if pet['fight'] or pet['show']:
         raise ValueError('先将守护休息并取消展示。')
     if pet['id'] in records(db, owner, 'summon'):

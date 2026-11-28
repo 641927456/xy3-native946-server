@@ -11,8 +11,17 @@ from native946_hero_page import REQUESTS as HERO_REQUESTS,WRITES as HERO_WRITES,
 from native946_hero_extra_points import ITEM_TYPES as EXTRA_POINT_ITEMS
 from native946_daily_content import ITEMS as DAILY_CONTENT_ITEMS
 for _kind,_meta in DAILY_CONTENT_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
+from native946_stellar_refinement import ITEMS as STELLAR_VALUE_ITEMS
+for _kind,_meta in STELLAR_VALUE_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
+from native946_gear_enhancements import ITEMS as ENHANCEMENT_ITEMS
+from native946_fobao import ITEMS as FOBAO_ITEMS
+for _kind,_meta in {**ENHANCEMENT_ITEMS,**FOBAO_ITEMS}.items():DATA['items'].setdefault(_kind,_meta)
+from native946_shangyu import ITEMS as SHANGYU_ITEMS
+for _kind, _meta in SHANGYU_ITEMS.items():DATA['items'].setdefault(_kind, _meta)
 from native946_double_time import ITEMS as DOUBLE_TIME_ITEMS
 for _kind,_meta in DOUBLE_TIME_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
+from native946_mall_event_boxes import ITEMS as EVENT_BOX_ITEMS
+DATA['items'].setdefault('47100', EVENT_BOX_ITEMS['47100'])
 for _kind,_meta in json.loads(Path(__file__).with_name('native946_afei_expansion_data.json').read_text('utf8'))['items'].items():
     DATA['items'].setdefault(_kind,_meta)
 from native946_star_rewards import ITEMS as STAR_REWARD_ITEMS
@@ -29,7 +38,7 @@ for _kind,_meta in HERO_DATA['food_items'].items():DATA['items'].setdefault(_kin
 DATA['items'].setdefault('45671',{k:v for k,v in HERO_DATA['switch_item'].items() if k!='type'})
 DATA['items'].setdefault(str(SKILL6_MANUAL),SKILL6_ITEM)
 REQUESTS=set(range(3464,3471))|{3574,3575,3576,3587,3588,3589,3590,3592,3593,4317,4318,5201,5202,5205,5206}
-WRITES=REQUESTS|HERO_WRITES|ROLE_WRITES
+WRITES=(REQUESTS-{3465,3466,3467,3469})|HERO_WRITES|ROLE_WRITES
 REQUESTS=REQUESTS|HERO_REQUESTS|ROLE_REQUESTS
 ITEM_TYPES={int(k) for k in DATA['transform_cards']}|set(range(47448,47471))|{int(k) for k in DATA['fish']['fishes']}|{47512,47513,47514,45671}|{int(k) for k in DATA['glyph_slots']}|EXTRA_POINT_ITEMS
 ITEM_TYPES|=ROLE_ITEMS
@@ -67,7 +76,12 @@ def give(db,p,kind,count=1,*,destinations=None):
     capacity=destinations if destinations is not None else {page:24 for page in pages(db,p.cid)}
     if not capacity:raise ValueError('请先装备有空间的鱼篓。')
     locked=records(db,p.cid);maximum=DATA['items'][str(kind)]['max_stack']
-    for row in db.execute('SELECT * FROM inventory WHERE character_id=? AND type=? ORDER BY page,slot',(p.cid,kind)).fetchall():
+    stacks=db.execute('SELECT i.id,i.page,i.slot,i.amount FROM inventory i '
+                      'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
+                      'LEFT JOIN native_market_holds h ON h.kind=1 AND h.asset=i.id '
+                      'WHERE i.character_id=? AND i.type=? AND coalesce(e.expires,0)=0 AND h.asset IS NULL '
+                      'ORDER BY i.page,i.slot',(p.cid,kind)).fetchall()
+    for row in stacks:
         if row['page'] not in capacity or row['slot']>capacity[row['page']] or row['id'] in locked:continue
         add=min(count,max(0,maximum-row['amount']))
         if add:db.execute('UPDATE inventory SET amount=amount+? WHERE id=? AND character_id=?',(add,row['id'],p.cid));count-=add

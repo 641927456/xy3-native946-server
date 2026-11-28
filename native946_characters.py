@@ -87,6 +87,8 @@ class Characters:
             constellation_schema(db)
             from native946_song_fireworks import schema as song_firework_schema
             song_firework_schema(db)
+            from native946_player_market import schema as player_market_schema
+            player_market_schema(db)
 
     def connect(self):
         db = sqlite3.connect(self.database, timeout=5)

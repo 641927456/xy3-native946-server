@@ -7,7 +7,7 @@ from native946_equipment import COMPLETION, CROWN_HELP, crown_stats, persist, re
 from native946_refinement import Refinement, debit, state
 
 
-REFERENCE_WIRE_VERSION=2
+REFERENCE_WIRE_VERSION=4
 BENCHES={(2039,1276):'smith',(2092,4755):'jewels',(2221,4545):'guardian',(2436,7630):'realm_gems'}
 RING_BOX=47580
 
@@ -127,6 +127,11 @@ def transition(game,action):
         else:
             db.execute('UPDATE native_equipment SET grade=?,requirements=? WHERE item_id=?',
                        (grade,json.dumps(requirements,ensure_ascii=False),iid))
+        from native946_achievements import DIVINE_REALM_CRAFT, HOLY_WEAPON_CRAFT, record_craft
+        if category == '圣武' and old['grade'] == 5 and old['requirements'].get('kind') == '神兵':
+            record_craft(db, p.cid, HOLY_WEAPON_CRAFT)
+        if category == '境装备' and grade == 3:
+            record_craft(db, p.cid, DIVINE_REALM_CRAFT)
     return game.defer_packets(lambda:(*p.item_packets(),*p.attribute_packets(),p.item_description(iid),
                                       text_notice('本机装备升阶已完成。')))
 
@@ -155,7 +160,9 @@ def open_bench(game,nid,action):
         return (close,packet(215,[],[]))
     if action=='ordinary_sockets':
         return (close,packet(208,[],[]),packet(209,['number'],[3000]))
-    return (close,text_notice('本机装备修理每点耐久收取10现金。选中装备后使用原生修理操作。'))
+    from native946_gear_sockets import REPAIR_CASH_PER_POINT, REPAIR_OPERATION
+    return (close,packet(202,['number'],[REPAIR_OPERATION]),
+            text_notice(f'装备修理（本机规则），每点耐久收取{REPAIR_CASH_PER_POINT}现金。'))
 
 
 def bench_access(game,kind):

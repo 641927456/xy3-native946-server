@@ -13,7 +13,7 @@ from native946_guardian_stunts import STATUS as STUNT_STATUS
 import native946_spell_preview
 
 # Older running hot-reload controllers reload this module before its preview dependency.
-if not hasattr(native946_spell_preview, 'local_spell_description'):
+if not hasattr(native946_spell_preview, 'elemental_stat_bonus'):
     from importlib import reload
 
     reload(native946_spell_preview)
@@ -28,7 +28,7 @@ GUARDIAN_PASSIVE_WIRE_VERSION=4
 PRESENTATION_WIRE_VERSION=4
 MEDICINE_WIRE_VERSION=1
 NIUDAO_XIAOSHI = 4592
-WATER_HP_LIMIT_PERCENT = 35  # Classic 3.0.921, based on final damage.
+WATER_HP_LIMIT_PERCENT = RULE['water_hp_limit']['base_percent']
 LIULI_LAMP = 4709
 LIULI_LAMP_ROUNDS = 2
 FEIXUE_WUHEN = 6139
@@ -47,6 +47,12 @@ ENDURE_ROUNDS = 3
 ELEMENTS=('fire','water','wind','thunder');CONTROLS=('disorder','seal','faint','wenxin','jin_gu','entangle')
 PILL_ELEMENTS = {211: 'wind', 212: 'thunder', 213: 'water', 214: 'fire'}
 RESIST={'fire':'ReFire','water':'ReWater','wind':'ReWind','thunder':'ReThunder','disorder':'ReDisorder','seal':'ReSeal','faint':'ReFaint','gushu':'ReGushu','poison':'RePoison','wenxin':'ReWenxin'}
+# configs.wdf, info/info_war_skill_cast.lua.
+SANJIE_ATTACHED_SPELLS = {
+    'fire': ('SubFireRate', 601),
+    'thunder': ('SubThunderRate', 602),
+    'wind': ('SubWindRate', 603),
+}
 STATUS={'faint':36,'disorder':37,'seal':38,'wenxin':40,'jin_gu':53,'entangle':52,'soul_seal':198,'misdirection':339,'no_haste':416}
 STATUS.update(STUNT_STATUS)
 SHIELD_STATUS={'control_poison':245,'control_sleep':246,'element':191,'physical':192,'endure':170}
@@ -490,6 +496,7 @@ class Runtime:
         self._pending_anger = {}
         self.protectors = {}
         self.defending = set()
+        self.hero_counter_counts = {}
         for f in fighters.values():self.prepare(f,entry=False)
         from native946_innate_effects import prepare as innate_prepare
         for f in list(fighters.values()):innate_prepare(self,f)
@@ -731,7 +738,10 @@ class Runtime:
         if self.child_proc(a,771) and t['hp']*10<t['hpmax']*3:amount*=2
         if max_recovery is not None:amount=min(amount,max_recovery)
         if restore_limit:t['hp_limit']=min(t['hpmax'],t.get('hp_limit',t['hpmax'])+restore_limit)
-        t['hp']=min(t.get('hp_limit',t['hpmax']),t['hp']+amount);self.out.append(nums(2164,t['id'],t['hp']-before,1,0));self.bars(t);return t['hp']-before
+        # A water hit can lower the healing ceiling below current HP.
+        recovery = min(amount, max(0, t.get('hp_limit', t['hpmax']) - before))
+        t['hp'] = before + recovery
+        self.out.append(nums(2164,t['id'],recovery,1,0));self.bars(t);return recovery
     def kill(self,a,t,*,active=False,preserve_numbers=False):
         if t['hp']>0 or t.get('removed'):return
         if t['role_shields'].get('endure',0):self.shield(t,'endure');t['hp']=1;self.bars(t);return
@@ -836,7 +846,7 @@ class Runtime:
             current=next((entry['amount'] for entry in target['role_buffs'] if entry['source']==4661),0)
             self.buff(target,'role_heal_reduce',min(300,current+100),3,4661)
 
-    def damage(self,a,t,amount,family='physical',*,primary=True,penetration=0,hit=True,allow_protection=True,active=True,minimum=0,preserve_numbers=False):
+    def damage(self,a,t,amount,family='physical',*,primary=True,penetration=0,hit=True,allow_protection=True,active=True,minimum=0,preserve_numbers=False,fixed_power=False,damage_cap=None):
         if t['hp']<=0:return 0
         if active and self.misdirection_blocks(a, t):return 0
         family='physical' if family in ('physical','wuli','pierce','stick','dispel_strike') else family
@@ -851,6 +861,10 @@ class Runtime:
             blocked=self.shield(t,'peach') or self.shield(t,'bell_'+shield)
         if blocked and not breaks:self.out.append(nums(2144,t['id']));return 0
         if blocked:amount=amount*(10000-defense.get(285,0))//10000
+        if fixed_power:
+            if damage_cap is not None:amount=min(amount,damage_cap)
+            return self.apply_damage(a,t,amount,family,breaker if breaks else 0,
+                                     active=active,preserve_numbers=preserve_numbers)
         from native946_innate_effects import before_damage as innate_before_damage
         from native946_guardian_reactions import before_damage as reaction_before_damage
         amount=innate_before_damage(self,a,t,amount,family)
@@ -915,6 +929,7 @@ class Runtime:
             remaining=reduction if reduction<0 else max(0,reduction-ignore)
             amount=amount*max(0,1000-max(-900,remaining))//1000
         if family in ELEMENTS:
+            amount=amount*(1000+value(a,'EquipElementDamagePercent'))//1000
             amount=max(0,amount+value(a,'EquipElementDamage')-value(t,'EquipElementResist'))
         if t.get('role_luohan') and family in (*ELEMENTS,'shock','poison'):amount=amount*7//10
         amount=amount*max(0,1000-t.get('role_all_reduction',0))//1000
@@ -928,12 +943,14 @@ class Runtime:
             available=max(0,t['mp']-t['mpmax']*rule['mana_floor_percent']//100)
             absorbed=min(available,amount*rule['damage_absorb_per_mille']//1000)
             if absorbed:self.mana(t,-absorbed);amount-=absorbed
+        if damage_cap is not None:amount=min(amount,damage_cap)
         share=t.get('role_damage_share',{})
         source=self.fighters.get(share.get('source'))
         if source and source['id']!=t['id'] and source['hp']>0 and not source.get('removed') and share.get('until',0)>=self.round:
             transferred=amount*share['percent']//1000;amount-=transferred
             self.damage(a, source, transferred, family, primary=False, allow_protection=False,
-                        active=active, preserve_numbers=preserve_numbers)
+                        active=active, preserve_numbers=preserve_numbers,
+                        damage_cap=transferred if damage_cap is not None else None)
         if family=='physical':amount=self.defended_damage(t,amount)
         if family=='physical':amount+=a.get('strength',0)*offense.get(254,0)//10000
         elif family in ELEMENTS:amount+=a.get('mag',0)*offense.get(252,0)//10000
@@ -989,9 +1006,11 @@ class Runtime:
         floor=int(bool(t.get('capture_training')))
         actual=min(t['hp']-floor,max(0,int(amount)));t['hp']-=actual
         if actual:
-            # Classic 3.0.921, full-server combat balance.
             if family=='water':
-                t['hp_limit']=max(1,t.get('hp_limit',t['hpmax'])-actual*WATER_HP_LIMIT_PERCENT//100)
+                limit_loss = actual * WATER_HP_LIMIT_PERCENT
+                if points := value(a, RULE['water_hp_limit']['equipment_stat']):
+                    limit_loss += points * 100 * (1 + native946_spell_preview.elemental_stat_bonus(a))
+                t['hp_limit'] = max(1, t.get('hp_limit', t['hpmax']) - limit_loss // 100)
             self.out.append(nums(2164,t['id'],-actual,1,0))
             if 'faint' in t['controls']:
                 sleep=t.get('role_control_info',{}).get('faint',{})
@@ -1142,6 +1161,7 @@ class Runtime:
     def begin_round(self):
         if self.state.get('role_started_round')==self.round:return
         self.state['role_started_round']=self.round
+        self.hero_counter_counts.clear()
         if self.state.get('role_weather',{}).get('until',self.round)<self.round:self.state.pop('role_weather',None);self.out.append(nums(2172,0))
         for a in list(self.fighters.values()):
             self.remove_buffs(a,lambda b:b['until']<self.round,include_locked=True)
@@ -1182,8 +1202,14 @@ class Runtime:
             if a['hp']<=0:continue
             if a.get('role_mana_regen'):self.mana(a,a['role_mana_regen'])
             if a.get('role_hp_regen'):self.heal(a,a,a['role_hp_regen'])
-            if value(a,'EquipMpRegen') and a['mp']<a['mpmax']:self.mana(a,value(a,'EquipMpRegen'))
-            if value(a,'EquipHpRegen') and a['hp']<a.get('hp_limit',a['hpmax']):self.heal(a,a,value(a,'EquipHpRegen'))
+            mp_regen = value(a,'EquipMpRegen')+(a['mpmax']//15 if value(a,'RealmRegenMp') else 0)
+            if mp_regen and a['mp']<a['mpmax']:self.mana(a,mp_regen)
+            limit = a.get('hp_limit', a['hpmax'])
+            if limit < a['hpmax'] and (restore := value(a,'EquipHpLimitRegen')):
+                a['hp_limit'] = min(a['hpmax'], limit + restore)
+                self.bars(a)
+            hp_regen = value(a,'EquipHpRegen')+(a['hpmax']//15 if value(a,'RealmRegenHp') else 0)
+            if hp_regen and a['hp']<a.get('hp_limit',a['hpmax']):self.heal(a,a,hp_regen)
             if a.get('role_mp_drain'):self.mana(a,-a['role_mp_drain'])
             focus=level(a,7033)
             if focus and any(self.pvp(a,t) for t in self.fighters.values() if not t.get('removed')):
@@ -1278,7 +1304,7 @@ class Runtime:
             # Reference task monsters use signed, flat elemental offsets.
             flat_power=a.get('reference_element_power',{}).get(family,0)
             flat_resist=t.get('reference_element_resist',{}).get(family,0)
-            base=max(1,base-max(0,resist-ignore)+flat_power-flat_resist)
+            base=max(1,base-max(0,resist-ignore)+flat_power-flat_resist+value(a,'EquipElement'+family.title()))
             base+=a.get('mag',0)*level(a,7221)//10
             if family=='thunder':base=base*(1000+level(a,7212)*10+(level(a,7212)*10 if t.get('role_luohan') else 0))//1000
             if t['initiative']<a['initiative']:base=base*(1000+level(a,7224)*10)//1000
@@ -1296,6 +1322,56 @@ class Runtime:
         if sid==36:base+=a.get('role_wuli_flat',0)
         base=base*(1000+a.get('role_feng',{}).get(sid,{}).get('power',0))//1000
         return max(1,base*(1000+value(a,'XQAddHurtHpP'))//1000*max(0,1000-value(t,'XQSubHurtHpP'))//1000)
+    def sanjie_attached_spell(self, attacker, target):
+        if (attacker['kind'] != 'hero' or attacker['hp'] <= 0 or target['hp'] <= 0
+                or target.get('removed') or attacker['camp'] == target['camp']):
+            return
+        choices = [(family, skill, rate) for family, (attr, skill) in SANJIE_ATTACHED_SPELLS.items()
+                   if (rate := value(attacker, attr)) > 0]
+        if not choices:
+            return
+        family, skill, rate = self.rng.choice(choices)
+        if self.rng.randrange(1000) >= rate:
+            return
+        resistance = value(target, RESIST[family])
+        mana_percent = RULE['sanjie_attached_spell']['max_mana_percent']
+        amount = max(1, (attacker['mpmax'] * mana_percent - resistance * 100) // 100)
+        self.group(attacker, [target], skill)
+        # The reference supplies the final attack power; the existing damage
+        # path still resolves shields, health updates and defeat.
+        self.damage(attacker, target, amount, family, primary=False, fixed_power=True)
+        self.end()
+
+    def normal_attack_hit(self, attacker, target, hit, *, primary, active):
+        self.group(attacker, [target], 10)
+        dealt = 0
+        if hit['miss']:
+            self.out.append(nums(2144, target['id']))
+        else:
+            if primary and hit['effect']:
+                self.out.append(nums(2162, target['id'], hit['effect']))
+            dealt = self.damage(attacker, target, hit['damage'], 'physical',
+                                primary=primary, active=active, preserve_numbers=not primary)
+        self.end()
+        if active and dealt:
+            if target['kind'] == 'hero':
+                self.hero_counter(target, attacker)
+            self.sanjie_attached_spell(attacker, target)
+
+    def hero_counter(self, hero, attacker):
+        rate = min(1000, value(hero, 'FanjiRate'))
+        limit = min(RULE['hero_counter']['maximum_per_round'], value(hero, 'FanjiCount'))
+        used = self.hero_counter_counts.get(hero['id'], 0)
+        if (used >= limit or rate <= 0 or hero['camp'] == attacker['camp']
+                or hero['hp'] <= 0 or hero.get('removed') or attacker['hp'] <= 0 or attacker.get('removed')
+                or self.control_blocked(hero) or hero['controls'].get('entangle', 0) >= self.round):
+            return
+        if self.rng.randrange(1000) < rate:
+            from native946_book_combat import roll
+
+            self.hero_counter_counts[hero['id']] = used + 1
+            self.normal_attack_hit(hero, attacker, roll(hero, attacker, self.rng), primary=True, active=False)
+
     def attack(self,a,t,*,active=True):
         if a['hp']<=0 or self.control_blocked(a):return
         if a['controls'].get('entangle',0)>=self.round:return
@@ -1310,26 +1386,31 @@ class Runtime:
         from native946_book_combat import roll
         a['_normal_attack']=True
         hit=roll(a,t,self.rng)
-        self.group(a,[t],10)
-        if hit['miss']:self.out.append(nums(2144,t['id']))
-        else:
-            if hit['effect']:self.out.append(nums(2162,t['id'],hit['effect']))
-            self.damage(a,t,hit['damage'],'physical',active=active)
-        self.end()
+        self.normal_attack_hit(a,t,hit,primary=True,active=active)
         if active and not hit['miss'] and a['hp']>0 and a.get('role_fire_bull_until',0)>=self.round:
             targets=[unit for unit in self.enemies(a) if unit is not t][:3]
             if targets:
                 self.group(a,targets,4133)
                 for unit in targets:self.damage(a,unit,a['attack']//2,'physical')
                 self.end()
-        combo_chance=min(900,value(a,'RoleLineupCombo')+a.get('role_combo_chance',0))
-        for _ in range(max(1,a.get('role_combo_count',0))):
-            if a['hp']<=0 or hit['miss'] or t['hp']<=0 or self.rng.randrange(1000)>=combo_chance:break
-            extra=roll(a,t,self.rng);self.group(a,[t],10)
-            if extra['miss']:self.out.append(nums(2144,t['id']))
-            else:
-                self.damage(a, t, extra['damage'], 'physical', primary=False, active=active, preserve_numbers=True)
-            self.end()
+        combo_chance=value(a,'RoleLineupCombo')+a.get('role_combo_chance',0)
+        equipment_hits = int(value(a, 'DoubleCount')) if active and a['kind']=='hero' else 0
+        if equipment_hits > 1:
+            # F1 101807: a single roll for the whole chain, including its
+            # first hit. The preceding hit's power falls by 25% each time.
+            combo_chance = min(1000, combo_chance+value(a, 'EquipComboChance'))
+            if (a['hp']>0 and not hit['miss'] and t['hp']>0 and combo_chance>0
+                    and self.rng.randrange(1000)<combo_chance):
+                damage = hit['damage']
+                for _ in range(equipment_hits-1):
+                    if a['hp']<=0 or a.get('removed') or t['hp']<=0 or t.get('removed') or self.control_blocked(a):break
+                    damage = max(1, damage*3//4)
+                    self.normal_attack_hit(a,t,dict(hit, damage=damage),primary=False,active=True)
+        else:
+            combo_chance=min(900,combo_chance)
+            for _ in range(max(1,a.get('role_combo_count',0))):
+                if a['hp']<=0 or hit['miss'] or t['hp']<=0 or self.rng.randrange(1000)>=combo_chance:break
+                self.normal_attack_hit(a,t,roll(a,t,self.rng),primary=False,active=active)
         a.pop('_normal_attack',None)
         self.reveal(a,t)
         self.shadow_follow(a,t,dict(family='physical',cast_id=10))
@@ -1525,7 +1606,9 @@ class Runtime:
                     self.apply_damage(a, t, self.base_damage(a, t, meta), family, 0, preserve_numbers=preserve_numbers)
                     continue
                 if family=='poison':
-                    chance=min(990,max(0,750+value(a,'AddPoison')+value(a,'RoleLineupPoisonHit')+value(a,'EquipPoisonHit')-value(t,'RePoison')-value(t,'RePoisonAtt')))
+                    resistance=value(t,'RePoison')+value(t,'RePoisonAtt')
+                    resistance-=min(max(0,resistance),value(a,'IgPoison'))
+                    chance=min(990,max(0,750+value(a,'AddPoison')+value(a,'RoleLineupPoisonHit')+value(a,'EquipPoisonHit')-resistance))
                     chance=chance*max(0,1000-value(t,'RoleLineupControlResist'))//1000
                     if self.rng.randrange(1000)>=chance:self.out.append(nums(2144,t['id']));continue
                 damage=self.base_damage(a,t,meta)
@@ -1586,7 +1669,8 @@ class Runtime:
         if meta['family'] in FRIENDLY or a.get('kind')!='hero' or t['camp']==a['camp'] or t['hp']<=0 or a['hp']<=0:return
         shadow=next((f for f in self.fighters.values() if f.get('shadow_owner')==a['id'] and not f.get('removed') and f['hp']>0),None)
         if not shadow:return
-        ratio=RULE['shadow_damage_percent']+level(a,7501)*10;damage=max(1,(a['attack']-t.get('defense',0))*ratio//1000)
+        ratio=RULE['shadow_damage_percent']+level(a,7501)*10+value(a,'RoleShadowPower')
+        damage=max(1,(a['attack']-t.get('defense',0))*ratio//1000)
         if meta['cast_id']!=10 and meta['source'] in ('school','modern','shadow'):
             shadow['role_damage_percent']=ratio-1000;self.cast(shadow,meta['cast_id'],t['id']);return
         self.group(shadow,[t],10);self.damage(shadow,t,damage);self.end()

@@ -4,8 +4,10 @@ from pathlib import Path
 from time import monotonic
 
 from native946_codec import SCHEMAS, packet, text_notice
+from native946_anniversary_cards import CARD_ITEMS
 from native946_jing_gems import TRADEABLE as REALM_TRADEABLE, TYPES as REALM_GEMS
 from native946_jing_gems import level as realm_level
+from native946_flight_flags import BASIC as BASIC_FLAGS, TRADEABLE as FLIGHT_TRADEABLE
 from native946_constellations import GROUPS, GROUP_PRIZES
 from native946_inventory_locks import require_unlocked
 from native946_mall_bags import pages
@@ -15,9 +17,13 @@ from native946_storage import StorageBusy, transaction
 
 REQUESTS = frozenset(range(2063, 2067))
 ITEM_TYPES = frozenset(json.loads(Path(__file__).with_name('native946_plain_trade_types.json').read_text('utf8')))
+# These card and raw-jade IDs all have trade_flag=1 in the 946 item rows.
+ITEM_TYPES |= CARD_ITEMS | {47655,47656,47657,47658}
+ITEM_TYPES |= FLIGHT_TRADEABLE
 ITEM_TYPES |= frozenset(kind for kind, row in GROUPS.items() if row['item'].get('trade_flag') == 1)
 ITEM_TYPES |= frozenset(int(kind) for kind, row in GROUP_PRIZES.items() if row.get('trade_flag') == 1)
 TRADE_ITEM_TYPES = ITEM_TYPES | frozenset(REALM_TRADEABLE)
+INSTANCE_TYPES = frozenset(REALM_GEMS) | BASIC_FLAGS
 LOCAL_RULES = json.loads(Path(__file__).with_name('native946_local_trade_rules.json').read_text('utf8'))
 OFFER_FIELDS = ['number', ('array', 'trade_item'), ('array', 'trade_summon')]
 MAX_CASH = (1 << 40) - 1
@@ -25,7 +31,11 @@ MAX_CASH = (1 << 40) - 1
 
 def guardian_block(db, guardian):
     sid = guardian['id']
-    if guardian['grant_key'] in LOCAL_RULES['guardian_excluded_grant_keys']:
+    from native946_player_market import HOLD_ERROR,is_held
+    if is_held(db,2,sid):
+        return HOLD_ERROR
+    if (guardian['grant_key'] in LOCAL_RULES['guardian_excluded_grant_keys']
+            or guardian['grant_key'].startswith(('auction-bound:','guardian-lottery:'))):
         return '该角色专属守护不可交易。'
     if guardian['fight'] or guardian['show']:
         return '请先让守护休息并取消展示。'
@@ -184,8 +194,8 @@ class Trade:
             require_unlocked(db, cid, iid)
             if db.execute('SELECT 1 FROM cosmetic_expiry WHERE item_id=? AND expires<>0', (iid,)).fetchone():
                 raise ValueError('限时物品不可通过此交易入口转移。')
-            if actual['type'] in REALM_GEMS and (actual['amount'] != 1 or row['amount'] != 1):
-                raise ValueError('境宝石必须按单颗实例交割。')
+            if actual['type'] in INSTANCE_TYPES and (actual['amount'] != 1 or row['amount'] != 1):
+                raise ValueError('境宝石和飞行旗必须按单件交割。')
         return balance
 
     def receive(self, mid, reader):
@@ -341,7 +351,7 @@ class Trade:
                         raise ValueError('接收方的现金已达上限。')
                     db.execute('UPDATE characters SET gold=? WHERE id=?', (new, cid))
                     for row in items:
-                        if row['type'] in REALM_GEMS:
+                        if row['type'] in INSTANCE_TYPES:
                             # Reserve the instance outside the visible slots until
                             # both sides have freed the slots in their offers.
                             db.execute('UPDATE inventory SET slot=-id WHERE id=? AND character_id=?',
@@ -354,7 +364,7 @@ class Trade:
                                        (row['amount'], row['id'], cid))
                 for sender, receiver in (ids, ids[::-1]):
                     for row in offers[sender][1]:
-                        if row['type'] in REALM_GEMS:
+                        if row['type'] in INSTANCE_TYPES:
                             page, slot = progressions[receiver].free_bag_slot()
                             db.execute('UPDATE inventory SET character_id=?,page=?,slot=? WHERE id=?',
                                        (receiver, page, slot, row['id']))

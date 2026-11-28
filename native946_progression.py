@@ -19,6 +19,8 @@ import native946_inventory as inventory_controls
 
 DATA = json.loads(Path(__file__).with_name('native946_progression_data.json').read_text(encoding='utf8'))
 STACK_LIMITS=json.loads(Path(__file__).with_name('native946_inventory_data.json').read_text('utf8'))['stack_limits']
+# Keep the saved task kit IDs while sending types that exist in the 946 ITEM table.
+SANJIE_KIT_WIRE_ITEMS = {6901: (8496, 2085), 6902: (8497, 5510)}
 # In 946 three bag items have different names from their installed skills.
 NEIDAN_BAG_NAMES = {91009: '定神思', 91010: '守灵台', 91508: '潜形匿迹'}
 for _prefix, _group in zip(('低级内丹·', '高级内丹·'), training.DATA['new_neidan']['NewNeidanIds'], strict=True):
@@ -51,6 +53,8 @@ from native946_inventory_features import DATA as INVENTORY_FEATURE_DATA
 for _kind,_meta in INVENTORY_FEATURE_DATA['items'].items():DATA['items'].setdefault(_kind,_meta)
 from native946_shops import ITEMS as SHOP_ITEMS, DATA as SHOP_DATA
 for _kind,_meta in SHOP_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
+from native946_flight_flags import ITEMS as FLIGHT_FLAG_ITEMS
+DATA['items'].update(FLIGHT_FLAG_ITEMS)
 from native946_reserve_food import FOODS as RESERVE_FOODS, RESOURCES as RESERVE_RESOURCES
 for _kind, (_name, _icon, _resource, _level, _points) in RESERVE_FOODS.items():
     DATA['items'].setdefault(str(_kind), dict(name=_name, icon=_icon, max_stack=30,
@@ -169,7 +173,7 @@ class Progression:
         self.wire_version = 4
         self.chain_version = 1
         self.cosmetic_storage_version = 5
-        self.refinement_storage_version = 3
+        self.refinement_storage_version = 4
         self.inventory_controls_version = inventory_controls.WIRE_VERSION
         self.known_items = set()
         self._known_item_positions = {}
@@ -177,6 +181,8 @@ class Progression:
         from native946_neidan import reconcile_level_caps
 
         self.neidan_level_updates = reconcile_level_caps(self)
+        from native946_player_auction import ensure_schema as ensure_market_schema
+        ensure_market_schema(self)
         # Existing characters need no schema writes on login. Repeating DDL
         # here competes with gameplay commits while other peers are entering.
         with self.transaction(write=False) as db:
@@ -199,7 +205,9 @@ class Progression:
                                      "'native_gear_sockets','native_jing_gem_levels','native_guardian_ornament_refinement',"
                                      "'native_guardian_ornament_coins')").fetchone()[0]==7
             if ready:ready='gem_level' in {r[1] for r in db.execute('PRAGMA table_info(native_gear_sockets)')}
+            if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='native_gear_enhancements' AND type='table'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_inventory_state'").fetchone())
+            if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_flight_flags'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_temp_loot_expiry'").fetchone())
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_object_locks','native_inventory_security')").fetchone()[0]==2
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_equipment_plans','native_equipment_plan_state','native_equipment_attribute_sets','native_equipment_active_attributes','native_transform_levels','native_transform_cards','native_transform_slots','native_transform_state','native_fish_state','native_fishing_casts','native_temporary_glyphs','native_glyph_item_levels')").fetchone()[0]==12
@@ -256,7 +264,11 @@ class Progression:
             npc_services.schema(db)
             cosmetic_schema(db)
             equipment.schema(db)
+            from native946_gear_enhancements import schema as enhancement_schema
+            enhancement_schema(db)
             inventory_controls.schema(db)
+            from native946_flight_flags import schema as flag_schema
+            flag_schema(db)
             from native946_tasks import schema as task_schema
             task_schema(db)
             from native946_npc_quests import schema as npc_quest_schema
@@ -365,7 +377,7 @@ class Progression:
             yield db
 
     def inventory_rows(self, db):
-        from native946_daily_content import RENDE_TOKEN_TYPE, TOKEN_PAGE
+        from native946_daily_content import TOKEN_ITEM_TYPES, TOKEN_PAGE
         from native946_mall_bags import pages as bag_pages
         from native946_role_baby_tools import pages as baby_pages
         guardian_pages=[]
@@ -376,15 +388,15 @@ class Progression:
         items=[dict(r) for r in db.execute(
             'SELECT * FROM inventory WHERE character_id=? AND (page IN ('+','.join('?' for _ in visible_pages)+
             ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in MODERN_ARTIFACTS)+
-            ')) OR (page=? AND type=?)) ORDER BY id',
+            ')) OR (page=? AND type IN (?,?))) ORDER BY id',
             (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*MODERN_ARTIFACTS,
-             TOKEN_PAGE,RENDE_TOKEN_TYPE))]
+             TOKEN_PAGE,*TOKEN_ITEM_TYPES))]
         from native946_inventory_locks import records as item_locks
         locks=item_locks(db,self.cid)
         for item in items:item.update(locks.get(item['id'],dict(lock=0,lock_block_time=0)))
         return items
 
-    def _snapshot(self, db):
+    def _snapshot(self, db, *, compare_equipment=None):
         row=dict(db.execute('SELECT c.*,p.cor,p.mag,p.strength,p.speed,p.points,p.hp,p.mp,p.disposition,p.formula_version FROM characters c '
                             'JOIN progression p ON p.character_id=c.id WHERE c.id=?',(self.cid,)).fetchone())
         row['equipment_page']=inventory_controls.active_page(db,self.cid)
@@ -414,11 +426,26 @@ class Progression:
         from native946_race_fabao import guide_active
         row['race_fabao_guide']=guide_active(db,self.cid)
         row['equipment']=equipment.records(db,self.cid)
+        if compare_equipment is not None:
+            kind, instance = compare_equipment
+            page, slot = row['equipment_page'], instance['slot']
+            row['items'] = [item for item in row['items'] if (item['page'], item['slot']) != (page, slot)]
+            row['items'].append(dict(id=0, type=kind, page=page, slot=slot, amount=1))
+            row['equipment'][0] = instance
         from native946_hero_extra_points import values as permanent_points
         for key,value in permanent_points(db,self.cid).items():row[key]+=value
         from native946_gear_sockets import worn_properties
         socket_props=worn_properties(db,self.cid,row['equipment_page'])
-        core,equip_direct,equip_percent=equipment.bonuses(row['items'],row['equipment'],row['equipment_page'],sockets=socket_props)
+        from native946_gear_enhancements import apply_worn as equipment_enhancements
+        from native946_fobao import worn_properties as fobao_properties
+        adjusted,enhance_direct,enhance_battle=equipment_enhancements(db,self.cid,row['items'],row['equipment'],
+                                                                    row['equipment_page'],socket_props)
+        for iid,values in fobao_properties(db,self.cid,row['equipment_page'],row['level']).items():
+            dst=socket_props.setdefault(iid,{})
+            for name,value in values.items():dst[name]=dst.get(name,0)+value
+        core,equip_direct,equip_percent=equipment.bonuses(row['items'],adjusted,row['equipment_page'],sockets=socket_props)
+        for key,value in enhance_direct.items():equip_direct[key]+=value
+        for key,value in enhance_battle.items():equip_percent[key]=equip_percent.get(key,0)+value
         from native946_refinement import bonuses as refinement_bonuses
         forge_direct,forge_battle,forge_expiry=refinement_bonuses(db,self.cid,row['items'],row['equipment_page'])
         for key in core:
@@ -472,6 +499,7 @@ class Progression:
         row['_glyph_deadline']=db.execute('SELECT min(expires) FROM native_temporary_glyphs WHERE character_id=? AND expires>?',(self.cid,int(time()))).fetchone()[0] or 0
         from native946_role_systems import state as role_state
         row['local_guides']=role_state(db,self.cid,'local_quest_guides',dict(mount_step=0,practice_claimed=False))
+        row['flight_flag_used']=bool(role_state(db,self.cid,'flight_flags').get('used'))
         row['flight_level']=role_state(db,self.cid,'school_flight',{'level':0})['level']
         role_times=[v['expires'] for v in role_state(db,self.cid,'lingyou',dict(effects={}))['effects'].values() if v['expires']>time()]
         gold_expiry=role_state(db,self.cid,'goldbody',dict(eff_time=0))['eff_time']
@@ -644,12 +672,12 @@ class Progression:
                                             (self.cid,item_id)).fetchone()
                         stack_state={'equipment':{item_id} if equipped else ()}
                     maximum=self.stack_limit(item,stack_state)
-                    if flags.get(item_id)!=flags.get(target['id']):maximum=1
-                    if str(item['type']) in INVENTORY_FEATURE_DATA['glyph_slots']:
-                        levels={r['item_id']:r['level'] for r in db.execute('SELECT item_id,level FROM native_glyph_item_levels WHERE character_id=? AND item_id IN (?,?)',(self.cid,item_id,target['id']))}
-                        default=INVENTORY_FEATURE_DATA['local_rules']['glyph_default_level']
-                        if levels.get(item_id,default)!=levels.get(target['id'],default):maximum=1
-                    if maximum>1:
+                    if maximum>1 and item_id not in flags and target['id'] not in flags:
+                        identities=self.stack_identities(db,[item,target])
+                        # The client can't see per-instance extensions. Leave these
+                        # stacks in place if it sent a merge rather than a pure move.
+                        if identities[item_id]!=identities[target['id']]:
+                            return changed
                         amount=min(item['amount'],max(0,maximum-target['amount']))
                         if amount:
                             db.execute('UPDATE inventory SET amount=amount+? WHERE id=?',(amount,target['id']))
@@ -668,8 +696,20 @@ class Progression:
 
     @staticmethod
     def stack_limit(item,snapshot):
-        if item['type'] in GEAR or item['type']==6052 or item['id'] in snapshot['equipment']:return 1
-        return min(500,STACK_LIMITS.get(str(item['type']),DATA['items'][str(item['type'])].get('max_stack',1)))
+        if item['type'] in GEAR or item['type'] in SANJIE_KIT_WIRE_ITEMS or item['type']==6052 or item['id'] in snapshot['equipment']:return 1
+        return STACK_LIMITS.get(str(item['type']),DATA['items'][str(item['type'])].get('max_stack',1))
+
+    def stack_identities(self,db,items):
+        ids={item['id']:item['type'] for item in items}
+        default=INVENTORY_FEATURE_DATA['local_rules']['glyph_default_level']
+        fields=','.join('?' for _ in ids)
+        rows=db.execute(f'''SELECT i.id,coalesce(e.expires,0) AS expires,g.level
+                            FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id
+                            LEFT JOIN native_glyph_item_levels g ON g.item_id=i.id AND g.character_id=i.character_id
+                            WHERE i.character_id=? AND i.id IN ({fields})''',(self.cid,*ids))
+        return {row['id']:(ids[row['id']],row['expires'],row['level'] if row['level'] is not None else
+                           (default if str(ids[row['id']]) in INVENTORY_FEATURE_DATA['glyph_slots'] else 0))
+                for row in rows}
 
     def split(self,item_id,page,slot,amount):
         with self.transaction() as db:
@@ -687,10 +727,13 @@ class Progression:
             split_id=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(self.cid,item['type'],page,slot,amount)).lastrowid
             db.execute("INSERT INTO native_object_locks SELECT character_id,kind,?,flag,release_at FROM native_object_locks WHERE kind='item' AND object_id=?",(split_id,item_id))
             db.execute('INSERT INTO native_glyph_item_levels SELECT ?,character_id,level FROM native_glyph_item_levels WHERE item_id=? AND character_id=?',(split_id,item_id,self.cid))
+            db.execute('INSERT INTO cosmetic_expiry SELECT ?,expires FROM cosmetic_expiry WHERE item_id=?',(split_id,item_id))
 
     def use_item(self,item_id):
         with self.transaction() as db:
             from native946_mall_bags import pages as bag_pages
+            from native946_inventory_locks import require_unlocked
+            from native946_mall_uses import consume
             from native946_neidan import ENERGY_ITEM_TYPE,ITEM_TYPES as NEIDAN_ITEMS
             s=self._snapshot(db)
             item=next((i for i in s['items'] if i['id']==item_id and i['page'] in bag_pages(db,self.cid)),None)
@@ -698,11 +741,12 @@ class Progression:
                 raise ValueError('请将道具使用对象切换为守护。')
             effects=medicine_effects(item['type'],outside_combat=True) if item else ()
             if not effects:raise ValueError('当前不能使用该物品。')
+            require_unlocked(db,self.cid,item_id)
             changes=medicine_recovery(s,effects)
             if not changes:raise ValueError('当前状态已满，无需消耗物品。')
+            consume(db,item)
             db.execute('UPDATE progression SET hp=?,mp=? WHERE character_id=?',(changes.get('hp',s['hp']),changes.get('mp',s['mp']),self.cid))
-            if item['amount']==1:db.execute('DELETE FROM inventory WHERE id=?',(item_id,))
-            else:db.execute('UPDATE inventory SET amount=amount-1 WHERE id=?',(item_id,))
+            return changes
 
     def quick_recover(self, resource):
         with self.transaction() as db:
@@ -716,26 +760,35 @@ class Progression:
     def merge(self,item_ids):
         if not item_ids or len(set(item_ids))!=len(item_ids):raise ValueError('整理物品列表无效。')
         with self.transaction() as db:
+            from native946_mall_bags import pages
+            from native946_inventory_locks import records
+            allowed=(*pages(db,self.cid),*range(7000,7004))
+            locks=records(db,self.cid)
             items=[]
             for item_id in item_ids:
                 item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.cid)).fetchone()
-                from native946_mall_bags import pages
-                if item and item['page'] not in (*pages(db,self.cid),*range(7000,7004)):item=None
-                if not item:raise ValueError('物品不在当前角色背包中。')
+                if not item or item['page'] not in allowed:raise ValueError('物品不在当前角色背包中。')
                 items.append(item)
             snapshot=self._snapshot(db)
-            flags={i['id']:(i.get('lock',0),i.get('lock_block_time',0)) for i in snapshot['items']}
-            glyph_levels={r['item_id']:r['level'] for r in db.execute('SELECT item_id,level FROM native_glyph_item_levels WHERE character_id=?',(self.cid,))}
-            tier=lambda i:glyph_levels.get(i['id'],INVENTORY_FEATURE_DATA['local_rules']['glyph_default_level']) if str(i['type']) in INVENTORY_FEATURE_DATA['glyph_slots'] else 0
-            for kind,lock,level in {(i['type'],flags[i['id']],tier(i)) for i in items}:
-                stack=[i for i in items if i['type']==kind and flags[i['id']]==lock and tier(i)==level]
-                maximum=min(self.stack_limit(dict(i),snapshot) for i in stack)
-                if maximum<=1:continue
+            identities=self.stack_identities(db,items)
+            groups={}
+            for item in items:
+                if self.stack_limit(item,snapshot)>1:
+                    lock=locks.get(item['id'],{})
+                    key=(*identities[item['id']],lock.get('lock',0),lock.get('lock_block_time',0))
+                    groups.setdefault(key,[]).append(item)
+            changed=set()
+            for stack in groups.values():
+                maximum=self.stack_limit(stack[0],snapshot)
                 total=sum(i['amount'] for i in stack)
+                if total>maximum*len(stack):continue
                 for item in stack:
                     amount=min(maximum,total);total-=amount
+                    if amount==item['amount']:continue
+                    changed.add(item['id'])
                     if amount:db.execute('UPDATE inventory SET amount=? WHERE id=?',(amount,item['id']))
                     else:db.execute('DELETE FROM inventory WHERE id=?',(item['id'],))
+            return changed
 
     def set_vitals(self,hp,mp):
         with self.transaction() as db:
@@ -809,7 +862,7 @@ class Progression:
         s=self.snapshot()
         values={name:0 for name in ('FirePoint','WaterPoint','WindPoint','ThunderPoint','DefPoint',
                 'FaintPoint','PoisonPoint','SealPoint','DisorderPoint','DodPoint','AttPoint','SpePoint','GushuPoint',
-                'ResistPoint','ReFire','ReWater','ReWind','ReThunder','ReFaint','RePoison','ReSeal','ReDisorder','ReGushu',
+                'ResistPoint','ReFire','ReWater','ReWind','ReThunder','ReFaint','RePoison','ReSeal','ReDisorder','ReGushu','ReJiutian',
                 'DodValue','AttValue','FatalRate','CruelRate','DoubleRate','DoubleCount','FanjiRate','FanjiCount')}
         values.update(Chc=s['disposition'],DefAll=s['defense'],DodAll=s['initiative'])
         values.update({k:v for k,v in s['cultivation'].items() if k not in ('DefAll','DodAll')})
@@ -826,8 +879,9 @@ class Progression:
         records = []
         for i in items:
             meta = metadata.get(i['id']) or DATA['items'][str(i['type'])]
-            records.append(dict(id=i['id'], type=i['type'], page=i['page'], grid=i['slot'], amount=i['amount'],
-                name=meta['name'], icon=meta['icon'],
+            wire_type,icon=SANJIE_KIT_WIRE_ITEMS.get(i['type'],(i['type'],meta['icon']))
+            records.append(dict(id=i['id'], type=wire_type, page=i['page'], grid=i['slot'], amount=i['amount'],
+                name=meta['name'], icon=icon,
                 can_trade=int(i['page'] != TEMP_PAGE and (i['type'] in JING_TRADEABLE or i['type'] in PLAIN_TRADEABLE)),
                 lock=i.get('lock',0), lock_block_time=i.get('lock_block_time',0)))
         return records
@@ -837,6 +891,7 @@ class Progression:
         from native946_daily_content import TOKEN_PAGE, TOKEN_VIEW_ID, token_item_view
         from native946_mall_bags import pages as bag_pages
         from native946_temp_inventory import rows as temporary_items
+        from native946_flight_flags import ADVANCED_TYPES, display_packets as flag_packets
         previous=getattr(self,'_known_item_positions',{})
         with self.transaction(write=False) as db:
             inventory=s['items'] if s is not None else self.inventory_rows(db)
@@ -852,6 +907,7 @@ class Progression:
                 if not item_ids:return ()
             if item_ids is not None:items=[i for i in items if i['id'] in item_ids]
             records = self.item_records(db, items)
+            flags = flag_packets(db, items)
             if token is not None:records.append(token)
             quantities = {row['id']:(row['type'],row['amount']) for row in db.execute(
                 'SELECT id,type,amount FROM inventory WHERE character_id=?',(self.cid,))}
@@ -866,6 +922,7 @@ class Progression:
         messages=[numbers(780,i) for i in sorted((known-ids)|relocated)]
         messages.extend(packet(789 if item['id'] in known and item['id'] not in relocated else 786,
                                ['item_info'],[item]) for item in records)
+        messages.extend(flags)
         before = getattr(self, '_known_item_quantities', None)
         if before is not None:
             if item_ids is not None:
@@ -879,8 +936,11 @@ class Progression:
             for kind, amount in before.values():
                 gains[kind] -= amount
             for item in records:
-                iid, kind = item['id'], item['type']
+                iid=item['id']
+                kind=quantities.get(iid,(item['type'],0))[0]
                 previous_kind, previous_amount = before.get(iid, (kind, 0))
+                if kind in ADVANCED_TYPES and previous_kind in ADVANCED_TYPES:
+                    continue
                 if (item['page'] in effect_pages and gains[kind] > 0
                         and (previous_kind != kind or item['amount'] > previous_amount)):
                     messages.append(numbers(790, iid, 1))
@@ -894,7 +954,8 @@ class Progression:
         return tuple(messages)
 
     def item_description(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None):
-        item=next((i for i in self.snapshot()['items'] if i['id']==item_id),None)
+        snapshot=self.snapshot()
+        item=next((i for i in snapshot['items'] if i['id']==item_id),None)
         if item is None:
             from native946_temp_inventory import PAGE
             from native946_pawnshop import PAGE as PAWN_PAGE
@@ -908,6 +969,21 @@ class Progression:
         if item['type']==6052:
             with self.transaction(write=False) as db:meta=legacy_neidan.item_metadata(db,item_id) or meta
         desc=meta['desc']
+        from native946_flight_flags import FLAGS, label
+        if item['type'] in FLAGS:
+            with self.transaction(write=False) as db:
+                flag = db.execute('SELECT points, remaining FROM native_flight_flags WHERE item_id=?', (item_id,)).fetchone()
+            if flag:
+                desc += f'#r剩余传送次数：{flag["remaining"]}'
+                points = json.loads(flag['points'])
+                if points:
+                    desc += '#r已记录：' + '、'.join(p[3] or label(p) for p in points)
+        from native946_daily_content import (ESSENCE_GOODS, SANJIE_RULE_VERSIONS, equipment_details,
+                                             equipment_role_limit, item_use_note, lvfeng_item_detail)
+        if essence_tip := ESSENCE_GOODS.get(str(item['type']), {}).get('tooltip'):
+            desc += '#r' + essence_tip
+        use_note = item_use_note(item['type'])
+        if use_note:desc+=f'#r#W【本机使用】{use_note}#n'
         from native946_role_artifacts import BOX_RULES, box_description
         if item['type'] in BOX_RULES:
             desc+=box_description(item['type'])
@@ -940,10 +1016,23 @@ class Progression:
             gems=socket_properties(db,item_id)
             ornament=ornament_tooltip(db,item_id) if equipment.COMPLETION['guardians'].get(str(item['type']),{}).get('summon') else ''
             guardian_score=guardian_item_score(db,item_id,item['type'])
+            lvfeng_detail = lvfeng_item_detail(db, item)
+            from native946_gear_enhancements import lines as enhancement_lines
+            from native946_fobao import description as seal_lines
+            enhancement = enhancement_lines(db,self.cid,item_id) if instance else ''
+            seals = seal_lines(db,item_id) if instance else ''
             if item['type'] in JING_GEMS:desc=gem_detail(db,item)+'#r'+desc
-        if instance:
+        if lvfeng_detail:desc+=f'#r#Y{lvfeng_detail}#n'
+        sanjie_gear = instance and instance['rule_version'] in SANJIE_RULE_VERSIONS
+        if sanjie_gear:
+            desc+='#r'+equipment_details(instance, snapshot, role_limit=equipment_role_limit(item['type'], instance['role']))
+            from native946_sanjie_workshop import LOCAL_RULE, VERSION as WORKSHOP_VERSION
+            if instance['rule_version'] == WORKSHOP_VERSION:
+                desc += '#r' + LOCAL_RULE
+        elif instance:
             desc+='#r'+equipment.description(instance)
-            desc+=f"#r【耐久】{instance['durability']}/{instance['max_durability']}"
+            if not instance['requirements'].get('accessory_wear_pending'):
+                desc+=f"#r【耐久】{instance['durability']}/{instance['max_durability']}"
         elif sample := equipment.CBG_GEAR['fairy'].get(str(item['type'])):
             desc+='#r【同编号五阶仙器基础属性参考】#r'+'#r'.join(
                 equipment.property_lines(sample['properties'], sample['percent']))
@@ -951,6 +1040,8 @@ class Progression:
         score=guardian_score or item_score(instance,starter,gems,active_traits)
         if score:desc+='#r#G装备评价采用本机计分。#n'
         if refinement['traits']:desc+='#r#G炼化属性#n#r'+refinement_desc(refinement)
+        if enhancement:desc+='#r#G境装备强化#n#r'+enhancement
+        if seals:desc+='#r#G佛门至宝（本机规则）#n#r'+seals
         if strength:desc+='#r'+FashionRefinement.strength_desc(strength)
         if gems:desc+='#r#G镶嵌属性#n#r'+'#r'.join(f'{k}+{v}' for k,v in gems.items())
         if ornament:desc+='#r#G饰品精炼属性#n#r'+ornament
@@ -959,6 +1050,7 @@ class Progression:
         if glyph:desc+='#r#G'+glyph+'#n'
         from native946_mall_carving import stored
         with self.transaction(write=False) as db:carve=stored(db,self.cid,item_id) if carve_preview is None else carve_preview
+        if not carve and (sanjie_gear or use_note or lvfeng_detail):carve={'ctype':-2}
         # 946 c_new_item_string carries item_record_id and equip_score in
         # positions three and four. Durability belongs in the item text.
         return packet(791,['number','string','number','number','number','number','byte','string','carve_info'],

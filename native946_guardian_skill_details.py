@@ -1,10 +1,10 @@
 """Numerical arguments for the 946 guardian panel's native skill templates."""
 from native946_innate_effects import (
-    ACTIVE, ASCENDED_180_STATS, DUOMU, STATS, XIANZHI_BAOHUN, XIANZHI_REDUCTION_PER_MILLE,
+    ACTIVE, ASCENDED_180_STATS, DUOMU, JIUTIAN, STATS, WUDONG_INVISIBILITY_ROUNDS, XIANZHI_BAOHUN, XIANZHI_REDUCTION_PER_MILLE,
     XIANZHI_REDUCTION_ROUNDS, XIANZHI_SHIELD_ROUNDS, XINYI_FOLLOW_UP,
     XINYI_SPEED_PERCENT, XINYI_TARGETS, XINYI_WRATH,
     ascended_180, cold_values, dragon_round_bonus,
-    echo_chance, elemental_base, intimacy_heal, jing_fire_bonuses, physical_per_mille, residual_recovery,
+    echo_chance, elemental_base, intimacy_heal, jing_fire_bonuses, jiutian_description, physical_per_mille, residual_recovery,
     resistance_pierce, revive_target_count,
     spell_strengthening, stunt_scale, tai_sui_values, target_count, water_fire_damage, xianzhi_shield_basis_points,
     CANG_LANG, TIANHUO_LIAOYUAN, cang_lang_description, tianhuo_description,
@@ -19,7 +19,7 @@ UPGRADE_STAT={4146:'mpmax',4147:'initiative',4148:'attack',4149:'hpmax'}
 FIXED_ARGUMENTS = {
     310:(40,100,2,0), 311:(40,200,3,0,0), 314:(40,100,3,0),
     324:(30,3), 332:(3,100,3,0,0), 349:(40,100,0), 352:(70,0),
-    353:(3,200,3,0,0), 354:(70,0), 356:(3,3), 361:(60,3,0),
+    353:(3,200,3,0,0), 354:(70,0), 361:(60,3,0),
     4004:(100,), 4005:(150,), 4006:(200,), 4559:(35,),
     4614:(3,60), 4832:(100,30), 4899:(100,40,30),
 }
@@ -33,7 +33,8 @@ LOCAL_DETAILS = {
     342:'增加100点风法抗性。本机同时将所受伤害降低20%。',
     350:'为本方1个单位提高20%伤害，持续2回合。原生人法熟练度换算待核实。',
     351:'为本方1个单位提高20%法术伤害，持续2回合。原生仙法熟练度换算待核实。',
-    4141:'本机战斗中守护获得隐身。原生入场触发概率与物理伤害减幅待核实。',
+    4141:(f'本机入场立即隐身#G{WUDONG_INVISIBILITY_ROUNDS}#n回合。'
+          '#r飞升180级截图显示入场隐身概率#G102.32％#n、持续3至4回合，物理伤害结果降低10％。'),
     4144:'本场未出战且满足闪现条件时，可在参战守护倒地后入场。当前队列基准概率25%，可受内丹和其他守护特技影响。',
     4548:'物理攻击命中时有40%概率夺取目标一项可移除的正面效果，持续时间取该效果剩余回合。亲密加成待核实。',
     4739:'入场时给本方存活单位各一层仙法护盾，每层抵挡一次仙法伤害。',
@@ -48,6 +49,14 @@ ELEMENT_LABEL={'thunder':'雷','water':'水','fire':'火','wind':'风','poison':
 
 def arguments(pet,entry):
     kind=entry['stunt_id']
+    if kind in (4807, 4808):
+        from native946_guardian_reactions import ascended_180_rule
+
+        if rule := ascended_180_rule(entry):
+            if kind == 4807:
+                return rule['current_hp_percent'], rule['attack_cap_percent']
+            return rule['enemy_pet_hp_percent'], rule['rounds'], rule['combo_per_mille']/10, rule['attack_cap_percent']
+        return None
     scale=stunt_scale(pet,kind)
     mag=pet.get('mag',0)
     if kind in FIXED_ARGUMENTS:return FIXED_ARGUMENTS[kind]
@@ -129,6 +138,22 @@ def arguments(pet,entry):
 
 def local_detail(pet,kind):
     if kind in LOCAL_DETAILS:return LOCAL_DETAILS[kind]
+    if kind == JIUTIAN:return jiutian_description()
+    if kind in (4807, 4808):
+        from native946_guardian_reactions import RULES, full_level_rule
+        rule = RULES[kind]
+        cap = rule['attack_cap_percent']
+        reference = full_level_rule(kind)
+        reference_cap = reference['attack_cap_percent']
+        if kind == 4807:
+            return (f'本机主动命中后附加目标剩余气血#G{rule["current_hp_percent"]:.2f}％#n的伤害，'
+                    f'上限为入场攻击力的#G{cap}％#n。按实际附伤的#G{rule["hp_limit_percent"]}％#n扣除气血上限。'
+                    f'#r满级参考为当前气血{reference["current_hp_percent"]:.2f}％，附伤上限为基础攻击力的{reference_cap}％。')
+        return (f'本机入场后按每只可选敌方守护气血上限的#G{rule["enemy_pet_hp_percent"]:.2f}％#n增加自身气血，'
+                f'每只至多为自身入场攻击力的#G{cap}％#n。连击率提高#G{rule["combo_per_mille"]/10:.2f}％#n，'
+                f'持续#G{rule["rounds"]}#n回合。'
+                f'#r满级参考为敌方守护基础气血{reference["enemy_pet_hp_percent"]:.2f}％、连击率提高{reference["combo_per_mille"]/10:.2f}％，'
+                f'每只气血加成上限为基础攻击力的{reference_cap}％。')
     if kind == CANG_LANG:return cang_lang_description()
     if kind == TIANHUO_LIAOYUAN:return tianhuo_description(pet)
     if kind==XIANZHI_BAOHUN:

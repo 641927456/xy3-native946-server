@@ -202,6 +202,8 @@ class SkillBooks:
                        (sid,rule['skill'],slots[0]['position'],rule['tier']))
             if item['amount']==1:db.execute('DELETE FROM inventory WHERE id=?',(iid,))
             else:db.execute('UPDATE inventory SET amount=amount-1 WHERE id=?',(iid,))
+            from native946_achievements import GUARDIAN_SKILL_CRAFT, record_craft
+            record_craft(db, self.p.cid, GUARDIAN_SKILL_CRAFT)
 
     def add_experience(self,db,sid,amount,skill=None):
         from native946_innate_training import skill_level_cap, training_stage

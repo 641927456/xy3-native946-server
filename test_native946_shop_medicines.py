@@ -61,6 +61,25 @@ class ShopMedicineTests(unittest.TestCase):
         self.assertEqual(mid(self.call(1412, 1)), 98)
         self.assertEqual(self.p.snapshot(), after)
 
+    def test_bag_use_rejects_locked_medicine_then_consumes_once_and_sends_delta(self):
+        used, other = self.replace_bag((4018, 8, 1), (4000, 8, 3))
+        with self.p.transaction() as db:
+            db.execute("INSERT INTO native_object_locks VALUES(?,'item',?,1,0)", (self.c['id'],used))
+        self.p.set_vitals(1,1)
+        self.p.item_packets()
+        before=self.p.snapshot()
+        self.assertEqual(mid(self.call(807,self.c['id'],used)),98)
+        self.assertEqual(self.p.snapshot(),before)
+        with self.p.transaction() as db:
+            db.execute("DELETE FROM native_object_locks WHERE kind='item' AND object_id=?",(used,))
+        replies=self.call(807,self.c['id'],used)
+        self.assertEqual([mid(p) for p in replies],[695,695,694,780])
+        self.assertIn(numbers(780,used),replies)
+        after=self.p.snapshot()
+        self.assertEqual((after['hp'],after['mp']),(min(after['hpmax'],3001),min(after['mpmax'],2001)))
+        self.assertEqual([(i['id'],i['amount']) for i in after['items']],[(other,3)])
+        self.assertEqual(mid(self.call(807,self.c['id'],used)),98)
+
     def test_guardian_right_click_refreshes_its_vitals_and_applies_both_pill_effects(self):
         (medicine,) = self.replace_bag((4018, 8, 2))
         self.s.set_vitals(self.sid, 1, 1)

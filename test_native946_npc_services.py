@@ -134,7 +134,8 @@ class NpcServiceTests(unittest.TestCase):
                     _,options,session,close=menu(self.send(1034,nid))
                     self.assertTrue(options,(sid,nid,kind));self.assertEqual((session,close),(nid,1))
         self.assertEqual(set(counts),{'bank','pawnshop','medical','storage','medicine','merchant','gear_refinement',
-                                      'gear_bench','workshop','task_rules','cosmetic','shengzhu','school','nice_id'})
+                                      'gear_bench','workshop','task_rules','cosmetic','shengzhu','school','nice_id',
+                                      'fobao','laoqiu'})
 
     def test_niceid_record_matches_original_table(self):
         from pathlib import Path

@@ -150,6 +150,12 @@ class EquipmentPlans:
             for value in plan['Slots'].values():
                 iid=value['EquipId'];target=value.get('JingMorePlan',1)
                 if not iid or target==self.attribute_index(db,iid):continue
+                from native946_gear_enhancements import attributes, switch
+                from native946_equipment import COMPLETION
+                item=self.eligible(db,iid)
+                if str(item['type']) in COMPLETION['jing']:
+                    switch(db,self.p.cid,iid,target,attributes(db,self.p.cid,iid))
+                    continue
                 row=db.execute('SELECT properties FROM native_equipment_attribute_sets WHERE item_id=? AND character_id=? AND set_index=?',(iid,self.p.cid,target)).fetchone()
                 if not row:raise ValueError('装备属性预设已失效，请重新选择。')
                 updated=db.execute('UPDATE native_equipment SET properties=? WHERE item_id=? AND character_id=?',(row[0],iid,self.p.cid)).rowcount

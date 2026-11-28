@@ -98,9 +98,11 @@ class InventoryButtons:
                 if not row or row['page'] not in (*pages(db,self.p.cid,True),PAGE,*range(7000,7004)):raise ValueError('只能丢弃当前角色背包内的物品。')
                 require_unlocked(db,self.p.cid,iid)
                 db.execute('DELETE FROM inventory WHERE id=? AND character_id=?',(iid,self.p.cid))
-                if row['page']==PAGE:refill(db,self.p)
+                from_temporary=row['page']==PAGE
+                if from_temporary:refill(db,self.p)
             self.g.last_event={'action':'item_discarded','item_id':iid}
-            return self.g.defer_packets(self.p.item_packets)
+            if from_temporary:return self.g.defer_packets(lambda:self.p.item_packets(pages={PAGE}))
+            return self.g.defer_packets(lambda:self.p.item_packets(item_ids={iid}))
         raise ValueError('道具栏操作无效。')
 
 from native946_inventory_features import REQUESTS as FEATURE_REQUESTS

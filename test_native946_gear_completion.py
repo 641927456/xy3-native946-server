@@ -348,8 +348,12 @@ class GearCompletionTests(unittest.TestCase):
         with self.p.transaction() as db:
             db.execute('UPDATE native_equipment SET durability=95 WHERE item_id=?',(iid,))
         self.visit(2039,1276)
-        self.choose(1276,'repair')
+        self.assertIn(202,ids(self.choose(1276,'repair')))
+        self.assertEqual(self.request(257,iid),packet(197,['number','number'],[3,50]))
+        self.assertEqual(self.p.snapshot()['gold'],1200000)
+        self.assertEqual(self.p.snapshot()['equipment'][iid]['durability'],95)
         self.assertNotIn(888,ids(self.request(256,iid)))
+        self.assertEqual(self.p.snapshot()['gold'],1199950)
         self.assertEqual(self.p.snapshot()['equipment'][iid]['durability'],100)
         self.visit(2436,7629)
         self.assertIn(3525,ids(self.choose(7629,'jing_gems')))
@@ -385,6 +389,78 @@ class GearCompletionTests(unittest.TestCase):
         self.assertEqual(self.p.snapshot()['equipment'][normal]['requirements']['kind'],'境装备')
         self.assertEqual(self.amount(47222),0)
 
+    def test_successful_crafts_settle_the_four_transform_card_sources(self):
+        from native946_achievements import CRAFT_PROGRESS
+        from native946_role_systems import save, state
+
+        cid = self.p.cid
+        aids = {3101401:47350, 3102601:47388, 3200005:47307, 3202603:47288}
+        self.cash(3000000)
+        sid = self.game.summons.claim_starter()
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET level=50 WHERE id=?', (sid,))
+            save(db, cid, CRAFT_PROGRESS, {'3200005':499, '3202603':49})
+        book = self.add(6214, 2)
+        artifact = self.add(42020)
+        self.add(42030)  # An existing item cannot prove who crafted it.
+        material = self.add(6794)
+        medicine = self.add(6110, 2)
+        holy_base = dict(reference_id=7505,grade=5,slot=1,role='女',level=1,rebirth=0,
+                         need={},durability=100,kind='神兵')
+        holy = self.add(7505, profile=holy_base)
+        four = self.add(7505, profile=dict(holy_base, grade=4))
+        realm = self.add(5002, profile=dict(reference_id=5002,grade=16,slot=2,role='全部',
+                                          level=1,rebirth=0,need={},durability=100))
+        self.add(45161, 2)
+        self.add(47222, 6)
+
+        def craft_at(npc, kind, item):
+            index = next(i for i,a in enumerate(self.game.dialog_actions,1) if a.get('branch') == kind)
+            self.assertIn(1025, ids(self.request(1032, bytes([index]), npc)))
+            index = next(i for i,a in enumerate(self.game.dialog_actions,1) if a.get('item') == item)
+            reply = self.request(1032, bytes([index]), npc)
+            self.assertIsInstance(reply, tuple)
+
+        for aid in aids:
+            self.assertEqual(mid(self.request(3482, aid)), 98)
+        self.request(807, sid, book)
+        self.assertEqual(self.amount(6214), 1)
+        self.assertEqual(mid(self.request(807, sid, book)), 98)
+        self.assertEqual(self.amount(6214), 1)
+
+        self.visit(2221,4545)
+        self.assertIn(1926, ids(self.choose(4545, 'guardian_upgrade')))
+        self.assertEqual(mid(self.request(1931,3,artifact,medicine,material)), 98)
+        self.assertEqual(self.amount(6794), 1)
+        self.request(1931,3,artifact,material,medicine)
+        self.assertEqual(self.amount(42030), 2)
+        self.assertEqual(mid(self.request(1931,3,artifact,material,medicine)), 98)
+        self.assertEqual(self.amount(6110), 1)
+
+        self.visit(2039,4190)
+        craft_at(4190,'holy',four)
+        self.assertEqual(mid(self.request(3482,3101401)), 98)
+        self.visit(2039,4190)
+        craft_at(4190,'holy',holy)
+        self.assertEqual(self.p.snapshot()['equipment'][holy]['requirements']['kind'], '圣武')
+
+        for grade in (1,2,3):
+            self.visit(2436,7629)
+            craft_at(7629,'jing',realm)
+            self.assertEqual(self.p.snapshot()['equipment'][realm]['grade'], grade)
+            if grade < 3:
+                self.assertEqual(mid(self.request(3482,3102601)), 98)
+
+        panel = self.request(3483,cid)[0]
+        for aid,card in aids.items():
+            self.assertIn(f'[{aid}]=1'.encode(), panel)
+            for _ in range(2):
+                self.assertIn(packet(6,['number'],[aid]), self.request(3482,aid))
+            self.assertEqual(self.amount(card), 1)
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(state(db,cid,CRAFT_PROGRESS),
+                             {'3200005':500,'3202603':50,'3101401':1,'3102601':1})
+
     def test_plain_socket_and_battle_wear_are_persistent(self):
         p=self.p
         profile=dict(reference_id=5002,grade=1,slot=2,role='全部',level=1,rebirth=0,need={},durability=1)
@@ -393,8 +469,12 @@ class GearCompletionTests(unittest.TestCase):
         self.cash(10000)
         self.visit(2039,1276)
         self.assertTrue({208,209}.issubset(ids(self.choose(1276,'ordinary_sockets'))))
+        self.assertIn(211,ids(self.request(265,iid)))
+        self.assertEqual(p.snapshot()['gold'],7000)
         self.assertIn(211,ids(self.request(264,iid,b'\x01',gem)))
         self.assertEqual(self.amount(1500),0)
+        self.assertEqual(p.snapshot()['gold'],7000)
+        self.assertIn(98,ids(self.request(264,iid,b'\x01',gem)))
         p.move_item(iid,1,2)
         attack=p.snapshot()['attack']
         self.assertTrue(self.characters.settle_battle('npc_owner',p.cid,'socket-gear-wear',True))

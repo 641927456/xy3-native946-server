@@ -217,6 +217,9 @@ def resonance_targets(rows):
 
 def description(row,resonant=False):
     base,extra=amounts(row,resonant)
+    if row['kind']==283:
+        # The battle damage multiplier applies this bonus in whole per mille.
+        return f'{{{(base[0]//10)/10:.2f}}}'
     args=[n for pair in zip(base,extra) for n in pair] if PILL_TYPES[row['kind']]==1 else base
     if row['kind'] not in POINT_VALUES:
         args=[f'{value/100:.2f}' for value in args]

@@ -50,7 +50,7 @@ class GrowthBattleTests(unittest.TestCase):
     def test_native_icon_is_added_once_and_opens_growth_panel(self):
         header = packet(1206, [], [])
         expected = packet(1206, [("array", "number"), ("array", "number"), ("array", "string")],
-                          [[95, 17, 72, 83], [0, 0, 0, 0], ["", "", "", ""]])
+                          [[95, 17, 72, 83, 125], [0]*5, [""]*5])
         self.assertEqual([reply for reply in self.entered if reply.startswith(header)], [expected])
         self.assertEqual(GrowthBattle(self.game.gameplay).entry_packets(), ())
         self.game.gameplay.growth_battle_icon_version = 2

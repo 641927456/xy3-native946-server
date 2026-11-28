@@ -1,6 +1,7 @@
 """Verified 946 calculator fields used by the original spell descriptions."""
 
 import ast
+from fractions import Fraction
 from functools import cache
 import json
 import math
@@ -100,6 +101,12 @@ def calculator_stats(skill, actor):
     for key, expr in DATA['derived'].items():
         stats[key] = calculate(expression_tree(expr), stats)
     return stats
+
+
+def elemental_stat_bonus(actor):
+    grade = Fraction(actor.get('level', 1))
+    stats = dict(grade=grade, mag=actor.get('mag', grade), cor=actor.get('cor', grade))
+    return calculate(expression_tree(DATA['derived']['hpmpadd3']), stats)
 
 
 def calculator_value(formula, stats):

@@ -7,7 +7,7 @@ from random import Random
 from secrets import token_hex
 import json
 
-REFERENCE_WIRE_VERSION=11
+REFERENCE_WIRE_VERSION=14
 
 from native946_codec import packet
 from native946_codec import text_notice
@@ -128,13 +128,22 @@ class Crafting:
         if money<cash:raise ValueError('随身金钱不足。')
         profile=None
         if production:
-            from native946_equipment import DATA as REFERENCE
+            from native946_equipment import CRAFTING_F1, CRAFTING_SAMPLES, DATA as REFERENCE, f1_crafting_profile, witch_crafting_profile
             index=WORKSHOPS['recipes'].index(recipe)
-            attribute=REFERENCE['crafting']['medicine_attributes'].get(str(drug['type']))
+            attribute='均衡' if drug['type']==6114 else REFERENCE['crafting']['medicine_attributes'].get(str(drug['type']))
             profiles=REFERENCE['crafting']['profiles'].get(str(index),{})
             profile=profiles.get(attribute) or profiles.get('通用')
-            if drug['type']==6114:profile=profiles.get('均衡') or profiles.get('通用')
             if grade>=1000:profile=COMPLETION['accessories'].get(str(index))
+            source_role = meta['desc'].partition('【装备角色】')[2].split('#r', 1)[0].replace('、', ',')
+            recast_type = source['type'] if message == REFRESH else None
+            if witch_profile := witch_crafting_profile(index, attribute, source_role, recast_type):
+                profile = witch_profile
+            elif f1_recipe := CRAFTING_F1['recipes'].get(str(index)):
+                profile = f1_crafting_profile(f1_recipe, attribute, source_role, recast_type)
+            sample = CRAFTING_SAMPLES['profiles'].get(str(index))
+            if sample and sample['medicine'] == drug['type']:
+                if not sample.get('match_source_role') or source_role == sample['role']:
+                    profile = dict(sample, rule_version=CRAFTING_SAMPLES['version'])
             if profile is None:raise ValueError('此配方或药引在参考端中没有完整属性数据，当前未扣除材料。')
         required=req[0][1];materials=[]
         for i in stones:
@@ -178,6 +187,8 @@ class Crafting:
             validate_source(db,self.p.cid,original,recipe,message,old_instance)
             refinement=refinement_state(db,self.p.cid,equip)
             sockets=socket_rows(db,equip)
+            from native946_gear_enhancements import save as save_enhancements,state as enhancement_state
+            attachments=enhancement_state(db,equip)
             old_desc=ITEMS['items'][str(original_type)]['name']+'#r'+ITEMS['items'][str(original_type)]['desc']
             if old_instance:old_desc+='#r'+description(old_instance)
             seed=token_hex(24);rng=Random(seed)
@@ -194,7 +205,8 @@ class Crafting:
                 if not old_instance or old_instance['grade'] not in (14,15,16,17):
                     raise ValueError('此高等级装备需有完整的原装备属性实例，本次未扣除材料。')
                 q['profile']['durability']=old_instance['max_durability']
-            properties=roll(q['profile'],rng)
+            profile = q['profile']
+            properties = profile['properties'].copy() if 'properties' in profile else roll(profile, rng)
             for row in q['materials']:
                 item=db.execute('SELECT amount FROM inventory WHERE id=? AND character_id=?',(row['item'],self.p.cid)).fetchone()
                 if not item or item['amount']<row['amount']:raise ValueError('材料位置或数量已经变化。')
@@ -207,6 +219,13 @@ class Crafting:
             if refinement['attempts'] or refinement['traits']:
                 save_refinement(db,self.p.cid,iid,refinement)
             if sockets:preserve_sockets(db,iid,sockets)
+            if attachments:
+                save_enhancements(db,iid,attachments)
+                if not q['profile'].get('preserve_source_durability') and attachments.get('seals'):
+                    from native946_fobao import TREASURES
+                    bonus=sum(TREASURES[hole['gem']]['durability'] for hole in attachments['seals'] if hole['gem'])
+                    db.execute('UPDATE native_equipment SET max_durability=max_durability+?,durability=durability+? '
+                               'WHERE item_id=?',(bonus,bonus,iid))
             if q['profile'].get('preserve_source_durability'):
                 db.execute('UPDATE native_equipment SET durability=min(?,max_durability) WHERE item_id=?',
                            (old_instance['durability'],iid))
@@ -231,7 +250,7 @@ class Crafting:
             essential=(*inventory,packet(result['message'],['number','number','number','string','string'],[iid,0,0,old_desc,new_desc]),
                        packet(695,['number','number'],[34,cash]))
         self.g.last_event=dict(action='equipment_produced',character_id=self.p.cid,item_id=iid,
-                              operation=q['operation'],cash=q['cash'],rule_source=REFERENCE['version'])
+                              operation=q['operation'],cash=q['cash'],rule_source=profile.get('rule_version', REFERENCE['version']))
         notice=text_notice('加工完成：'+q['result']+'，消耗'+str(q['cash'])+'现金。')
         return self.g.defer_packets(lambda:(*essential,*self.p.attribute_packets(),self.p.item_description(iid),notice),
                                    fallback=(*essential,notice))

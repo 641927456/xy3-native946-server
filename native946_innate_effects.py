@@ -15,6 +15,9 @@ XIANZHI_BAOHUN = 4806
 XIANZHI_SHIELD_ROUNDS = 3
 XIANZHI_REDUCTION_ROUNDS = 2
 XIANZHI_REDUCTION_PER_MILLE = 150
+WUDONG_INVISIBILITY_ROUNDS = 4
+JIUTIAN = 356
+JIUTIAN_LOCAL = GUARDIAN_RULES['skills'][str(JIUTIAN)]['local_battle_rule']
 
 CANSHENG_RULES = GUARDIAN_RULES['skills'][str(CANSHENG_YIJIU)]
 CANSHENG_VERIFIED = CANSHENG_RULES['verified_constraints']
@@ -104,7 +107,7 @@ ACTIVE = {
     352: dict(targets=1, mana=60, element='support', remove_buff='defense'),
     353: dict(targets=3, mana=80, element='support', team_buff='immortal_resist'),
     354: dict(targets=1, mana=60, element='support', remove_buff='speed'),
-    356: dict(targets=3, mana=80, element='support', team_debuff='human_resist'),
+    JIUTIAN: dict(targets=3, mana=80, element='support'),
     361: dict(targets=3, mana=80, element='support', seal_to_faint=True),
     4042: dict(targets=3, mana=120, element='thunder', resist_down=True),
     4043: dict(targets=3, mana=80, element='support', slow_rounds=3),
@@ -335,10 +338,20 @@ def combat_skills(pet):
                 description = tianhuo_description(pet)
             elif skill == CANG_LANG:
                 description = cang_lang_description()
+            elif skill == JIUTIAN:
+                description = jiutian_description()
             else:
                 description = '本机规则：最多作用5个目标，造成物理伤害并附加雷、火、风伤害。' if skill == 4906 else '本机规则：'+({'physical':'物理','water':'水系','fire':'火系','wind':'风系','thunder':'雷系','poison':'毒系','support':'辅助'}.get(rule['element'],'混合')+'效果。')
             result.append(dict(skill_id=skill, cost='法力：' + str(rule['mana']), des=description))
     return result
+
+
+def jiutian_description():
+    base = JIUTIAN_LOCAL['base_hit_per_mille'] / 10
+    reduction = JIUTIAN_LOCAL['human_resist_reduction_per_mille'] / 10
+    duration = JIUTIAN_LOCAL['duration_rounds']
+    return (f"按本机规则，最多作用{ACTIVE[JIUTIAN]['targets']}个敌人。每个目标的命中率为{base:g}%减去抗九天玄机，"
+            f"命中后随机降低一项人法抗性{reduction:g}个百分点，持续{duration}回合。")
 
 
 def physical_per_mille(pet,skill):
@@ -622,10 +635,18 @@ def cast(runtime, game, attacker, target_id, skill):
                     runtime.buff(ally, key, 200, 3, skill)
     if rule.get('damage_share'):
         targets[0]['role_damage_share'] = dict(source=attacker['id'], percent=300, until=runtime.round + 2)
-    if rule.get('team_debuff'):
+    if skill == JIUTIAN:
+        from native946_book_combat import value
+
         for enemy in targets:
+            resistance = value(enemy, 'ReJiutian')
+            chance = max(0, min(1000, JIUTIAN_LOCAL['base_hit_per_mille'] - resistance))
+            if chance < 1000 and runtime.rng.randrange(1000) >= chance:
+                runtime.out.append(nums(2144, enemy['id']))
+                continue
             key = ('ReSeal', 'ReDisorder', 'ReFaint')[runtime.rng.randrange(3)]
-            runtime.buff(enemy, key, -100, 3, skill)
+            runtime.buff(enemy, key, -JIUTIAN_LOCAL['human_resist_reduction_per_mille'],
+                         JIUTIAN_LOCAL['duration_rounds'], skill)
     if rule.get('remove_buff'):
         key = 'defense' if rule['remove_buff'] == 'defense' else 'initiative'
         for enemy in targets:
@@ -802,7 +823,7 @@ def prepare(runtime, fighter):
     if has(fighter,4765) and 'peach' not in fighter['role_shields']:
         fighter['role_shields']['peach']=2 if has_ascended_180(fighter,4765) else 1
     if has(fighter, 4141):
-        runtime.grant_invisibility(fighter, 4141, runtime.round + 3)
+        runtime.grant_invisibility(fighter, 4141, runtime.round + WUDONG_INVISIBILITY_ROUNDS - 1)
     if has(fighter, 4739):
         for ally in runtime.allies(fighter):
             ally.setdefault('role_shields', {})['element'] = 1

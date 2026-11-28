@@ -19,6 +19,50 @@ class BattlePresentationTests(unittest.TestCase):
         self.g.begin_battle();fighters=solo_fighters(self.g)
         return Runtime(fighters,{self.p.cid:self.g},1,Random(1),self.g.battle),fighters
 
+    def test_sanjie_attached_spell_uses_maximum_mana_and_follows_each_normal_hit(self):
+        runtime, fighters = self.runtime()
+        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
+        hero.update(mp=20, mpmax=2003, cultivation={'SubFireRate':383}, role_combo_chance=500)
+        enemy.update(hp=5000, hpmax=5000, cultivation={'ReFire':151, 'ImmAbsorbDegree':900})
+        hit = dict(miss=False, effect=0, damage=10)
+        with patch('native946_book_combat.roll', return_value=hit), patch.object(runtime.rng,'randrange',return_value=0):
+            runtime.attack(hero,enemy)
+        groups = [p for p in runtime.out if actions.mid(p)==2157]
+        expected = [packet(2157,['number','number',('array','number'),'number'],
+                           [hero['id'],enemy['id'],[enemy['id']],skill]) for skill in (10,601,10,601)]
+        self.assertEqual(groups,expected)
+        self.assertEqual((enemy['hp'],hero['mp']), (5000-2*(10+449),20))
+
+        for miss, active in ((True, True), (False, False)):
+            runtime.out.clear()
+            with patch('native946_book_combat.roll', return_value=dict(hit,miss=miss)), patch.object(runtime.rng,'randrange',return_value=0):
+                runtime.attack(hero,enemy,active=active)
+            self.assertNotIn(expected[1],runtime.out)
+
+    def test_sanjie_attached_spell_rolls_only_the_selected_element_and_preserves_shields(self):
+        runtime, fighters = self.runtime()
+        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
+        hero.update(mpmax=1000, cultivation={'SubWindRate':383, 'SubThunderRate':300})
+        enemy.update(hp=2000,hpmax=2000,cultivation={'ReWind':345,'ReThunder':40})
+        wind = ('wind',603,383)
+        with patch.object(runtime.rng,'choice',return_value=wind) as choice, patch.object(runtime.rng,'randrange',return_value=383):
+            runtime.sanjie_attached_spell(hero,enemy)
+        self.assertEqual(set(choice.call_args.args[0]), {wind, ('thunder',602,300)})
+        self.assertEqual((enemy['hp'],runtime.out),(2000,[]))
+        with patch.object(runtime.rng,'choice',return_value=wind), patch.object(runtime.rng,'randrange',return_value=382):
+            runtime.sanjie_attached_spell(hero,enemy)
+        self.assertEqual(enemy['hp'],1999)
+        self.assertIn(packet(2157,['number','number',('array','number'),'number'],
+                             [hero['id'],enemy['id'],[enemy['id']],603]),runtime.out)
+        enemy['role_shields']['element']=1
+        with patch.object(runtime.rng,'choice',return_value=('thunder',602,300)), patch.object(runtime.rng,'randrange',return_value=299):
+            runtime.sanjie_attached_spell(hero,enemy)
+            self.assertEqual(enemy['hp'],1999)
+            runtime.sanjie_attached_spell(hero,enemy)
+        self.assertEqual(enemy['hp'],1739)
+        self.assertIn(packet(2157,['number','number',('array','number'),'number'],
+                             [hero['id'],enemy['id'],[enemy['id']],602]),runtime.out)
+
     def test_spell_double_is_inactive_without_stats_and_caps_extra_hits(self):
         runtime,fighters=self.runtime()
         hero=fighters[self.p.cid]
@@ -658,6 +702,29 @@ class BattlePresentationTests(unittest.TestCase):
         hero['role_shields']['element']=1
         self.assertEqual(runtime.damage(enemy,hero,100,'water'),0)
         self.assertEqual(hero['hp_limit'],972)
+
+    def test_dragon_spirit_hp_limit_bonus_uses_blood_mana_multiplier_and_final_water_damage(self):
+        runtime, fighters = self.runtime()
+        caster, target = fighters[self.p.cid], fighters[ENEMY_ID]
+        caster.update(level=120, mag=270, cor=270, cultivation={'EquipWaterHpLimit':51})
+        target.update(hp=1000, hpmax=1000, role_all_reduction=200)
+
+        self.assertEqual(runtime.damage(caster, target, 99, 'water'), 79)
+        # Floor the combined 27.65 + 63.75. The bonus does not increase ordinary damage.
+        self.assertEqual((target['hp'], target['hp_limit']), (921, 909))
+        self.assertIn(nums(2164, target['id'], -79, 1, 0), runtime.out)
+        self.assertIn(nums(2158, target['id'], 2, 909), runtime.out)
+        self.assertEqual(runtime.heal(caster, target, 50), 0)
+        self.assertEqual(target['hp'], 921)
+
+        target['role_shields']['element'] = 1
+        self.assertEqual(runtime.damage(caster, target, 99, 'water'), 0)
+        self.assertEqual(target['hp_limit'], 909)
+        self.assertEqual(runtime.damage(caster, target, 99, 'fire'), 79)
+        self.assertEqual(target['hp_limit'], 909)
+        target['hp_limit'] = 32
+        self.assertEqual(runtime.damage(caster, target, 99, 'water'), 79)
+        self.assertEqual(target['hp_limit'], 1)
 
     def test_expired_hp_limit_buff_updates_affected_fighter_only(self):
         runtime,fighters = self.runtime()

@@ -117,6 +117,23 @@ def equipped_effect(pet,kind):
     return effect(row,pet) if row else None
 
 
+def panel_description(kind, rule):
+    if kind == 231:
+        detail = (f'本机物理攻击时有#G{rule["chance"]:.2f}％#n几率附加伤害，'
+                  f'基础量为目标法力上限的#G{rule["ratio"]:.2f}％#n。')
+    elif kind == 232:
+        detail = (f'本机物理攻击时命中增加#G{rule["hit"]}#n点，'
+                  f'对手反击率降低#G{rule["ignore"]:.2f}#n个百分点。')
+    elif kind == 235:
+        detail = (f'本机物理攻击时有#G{rule["chance"]:.2f}％#n几率对另一名可选敌人附加伤害，'
+                  f'基础量为自身攻击力的#G{rule["ratio"]:.2f}％#n。')
+    else:
+        return '{'+','.join(map(str,rule['args']))+'}'
+    if not rule['enabled']:
+        detail += '#r#Y元气已耗尽。#n'
+    return detail
+
+
 def active_rule(pet,kind):
     if kind not in ACTIVE:return None
     from native946_guardian_magic import InsufficientGuardianMana
@@ -211,7 +228,7 @@ class LegacyNeidan:
                 records.append(dict(neidan_id=row['kind'],name=KINDS[row['kind']]['name'],nei_type=0,
                                     grade=row['level'],rei=row['rebirth'],neiexp=row['experience'],neiexp_next=row['expnext'],
                                     last=row['energy'],last_max=6000+1000*row['rebirth'],nei_advance=0,
-                                    desc='{'+','.join(str(x) for x in eff['args'])+'}',resonance_data='{}'))
+                                    desc=panel_description(row['kind'],eff),resonance_data='{}'))
             return records
 
     def packet(self,sid):

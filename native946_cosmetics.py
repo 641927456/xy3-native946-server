@@ -159,6 +159,14 @@ def schema(db):
     from native946_shops import schema as shop_schema
     shop_schema(db)
 
+def default_weapon_model(role, kind):
+    from native946_progression import DATA as ITEMS
+    from native946_mall_uses import DATA as NATIVE
+
+    icon = ITEMS['items'].get(str(kind), {}).get('icon')
+    return next((row['wiwc'] for row in NATIVE['weapon'].get(str(role), ()) if row['shape'] == icon), None)
+
+
 def appearance(db,cid):
     row=db.execute('SELECT * FROM cosmetic_state WHERE character_id=?',(cid,)).fetchone()
     values={k:int(row[k]) if row else 0 for k in ['weapon_idx','weapon_color','color1','color2','color3']}
@@ -176,10 +184,7 @@ def appearance(db,cid):
     values.update({k:0 for k in fields.values()})
     role,sex=db.execute('SELECT role_id,sex FROM characters WHERE id=?',(cid,)).fetchone()
     if weapon and not values['weapon_idx']:
-        from native946_progression import DATA as ITEMS
-        from native946_mall_uses import DATA as NATIVE
-        icon=ITEMS['items'].get(str(weapon[0]),{}).get('icon')
-        model=next((row['wiwc'] for row in NATIVE['weapon'].get(str(role),()) if row['shape']==icon),None)
+        model=default_weapon_model(role, weapon[0])
         if model is not None:
             index,color=divmod(model,10)
             values.update(weapon_idx=index,weapon_color=values['weapon_color'] or color)
