@@ -1,0 +1,78 @@
+{
+  "version": "946-crafting-screenshots-20261129",
+  "source": "用户提供的五件装备截图；946 configs.wdf 83a21957 (F1), 505d8e68 (物品), a5658dfa (部位), 55f1de05 (作坊配方)",
+  "profiles": {
+    "31": {
+      "reference_id": 100219,
+      "native_type": 18691,
+      "native_help": 134717,
+      "medicine": 6111,
+      "grade": 13,
+      "slot": 4,
+      "role": "宓罗",
+      "need": {"根骨": 335},
+      "level": 90,
+      "rebirth": 0,
+      "durability": 450,
+      "properties": {"攻击": 340, "加强震慑": 8.0}
+    },
+    "120": {
+      "reference_id": -5046,
+      "native_type": 5046,
+      "native_help": 134101,
+      "medicine": 6111,
+      "grade": 13,
+      "slot": 1,
+      "role": "媚灵狐,青衫隐隐,牵小牛,宓罗",
+      "match_source_role": true,
+      "need": {"根骨": 335},
+      "level": 90,
+      "rebirth": 0,
+      "durability": 450,
+      "properties": {"最大气血": 80, "加强震慑": 4.0, "抗混乱": 18, "抗雷法": 85}
+    },
+    "134": {
+      "reference_id": 100551,
+      "native_type": 7295,
+      "native_help": 134277,
+      "medicine": 6112,
+      "grade": 13,
+      "slot": 5,
+      "role": "全部",
+      "need": {},
+      "level": 90,
+      "rebirth": 0,
+      "durability": 450,
+      "properties": {"速度": 130, "敏捷": 9, "抗封印": 8, "抗雷法": 30}
+    },
+    "143": {
+      "reference_id": -5290,
+      "native_type": 5290,
+      "native_help": 134221,
+      "medicine": 6111,
+      "grade": 13,
+      "slot": 3,
+      "role": "媚灵狐,青衫隐隐,牵小牛,宓罗",
+      "match_source_role": true,
+      "need": {"根骨": 335},
+      "level": 90,
+      "rebirth": 0,
+      "durability": 450,
+      "properties": {"最大气血": 160, "防御": 240, "加强震慑": 4.0, "抗混乱": 18, "抗雷法": 50}
+    },
+    "157": {
+      "reference_id": 100547,
+      "native_type": 5266,
+      "native_help": 134273,
+      "medicine": 6112,
+      "grade": 13,
+      "slot": 2,
+      "role": "全部",
+      "need": {},
+      "level": 90,
+      "rebirth": 0,
+      "durability": 450,
+      "properties": {"最大气血": 400, "最大法力": 400, "根骨": 8, "抗封印": 9, "抗雷法": 60}
+    }
+  }
+}
