@@ -8,11 +8,15 @@ from time import monotonic
 
 from native946_codec import packet
 from native946_codec import text_notice
-REFERENCE_WIRE_VERSION=12
+REFERENCE_WIRE_VERSION=13
 BATTLE_ORDER_REQUESTS=frozenset({2176,2177,2178,2181,2182,2183,2185})
 
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
+
+def round_start_packets(round_number):
+    # Queue the native round label before c_begin_bout consumes a processing credit.
+    return (numbers(4552,round_number),numbers(2135,round_number))
 
 def input_command_packet(actor,order,*,extra=False):
     kind=order['kind']

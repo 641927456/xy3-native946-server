@@ -10,6 +10,7 @@ from time import monotonic, time
 import json
 
 from native946_codec import experience_notice_lines, packet, screen_notice, text_notice
+from native946_battle_actions import round_start_packets
 from native946_storage import transaction
 
 DATA=json.loads(Path(__file__).with_name('native946_wilderness_data.json').read_text('utf8'))
@@ -263,7 +264,7 @@ class WildBattle:
             fighter = self.state['fighters'].get(target)
             if fighter and not fighter.get('removed'):
                 result.append(packet(4021, ['number', 'string', 'byte'], [target, text, 0]))
-        result.append(numbers(2135,self.state['round']))
+        result.extend(round_start_packets(self.state['round']))
         if self.state['phase']=='input':
             actor=self.pending_actor(cid)
             if actor:
@@ -726,7 +727,7 @@ class WildBattle:
         artifact_next_round(self.state)
         required=self.required()
         if not required:self.state['deadline']=monotonic()
-        self.project();self.broadcast(numbers(2135,self.state['round']),*status_packets,*bell_packets)
+        self.project();self.broadcast(*round_start_packets(self.state['round']),*status_packets,*bell_packets)
         for cid,g in self.games.items():
             updates=artifact_view(self.state,cid)
             if updates:self.service.enqueue(g,*updates)

@@ -26,8 +26,8 @@ if _world is not None and _world.world().data.get('route_revision', 0) < 1:
     _world.world().warm()
 
 import native946_battle_actions as _battle_actions
-if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<12:reload(_battle_actions)
-from native946_battle_actions import BattleActions
+if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<13:reload(_battle_actions)
+from native946_battle_actions import BattleActions, round_start_packets
 _innate_effects=sys.modules.get('native946_innate_effects')
 if _innate_effects is not None and getattr(_innate_effects,'WIRE_VERSION',0)<10:reload(_innate_effects)
 _innate_training=sys.modules.get('native946_innate_training')
@@ -616,7 +616,7 @@ class NativeGameplay(BattleActions):
             *((guardian_skills_packet(pet),) if pet else ()),
             *artifact_view(self.battle,cid),
             # Release the native round-effect queue after enqueueing the input menu.
-            numbers(2135,1), numbers(2151,cid,input_seconds,0), numbers(2139,2),
+            *round_start_packets(self.battle['round']), numbers(2151,cid,input_seconds,0), numbers(2139,2),
         )
 
     def finish_battle(self, victory, *, completed=False, drawing_timed_out=False):
@@ -806,8 +806,9 @@ class NativeGameplay(BattleActions):
         required=solo_required(self)
         actor=required[0] if required else self.character['id']
         input_seconds=self.begin_input(actor)
-        if not required:return (numbers(2135,battle['round']),*artifact_packets,self.resolve_round())
-        return (numbers(2135,battle['round']),*artifact_packets,numbers(2151,actor,input_seconds,0),numbers(2139,2))
+        round_packets=round_start_packets(battle['round'])
+        if not required:return (*round_packets,*artifact_packets,self.resolve_round())
+        return (*round_packets,*artifact_packets,numbers(2151,actor,input_seconds,0),numbers(2139,2))
 
     def _tick_local(self, now=None):
         """Socket-thread timer: a native countdown alone only closes its UI."""

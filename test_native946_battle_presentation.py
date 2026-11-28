@@ -53,16 +53,20 @@ class BattlePresentationTests(unittest.TestCase):
 
     def test_two_idle_training_rounds_do_not_refresh_power_or_hero_attributes(self):
         self.p.set_vitals(150,50)
-        self.g.begin_battle()
+        entry=self.g.begin_battle()
+        first_input=next(i for i,p in enumerate(entry) if actions.mid(p)==2151)
+        self.assertEqual(entry[first_input-2:first_input],(nums(4552,1),nums(2135,1)))
         solo_fighters(self.g)[ENEMY_ID]['controls'] = {'seal':2}
         for round_number in (1,2):
             self.assertEqual(self.g.battle['round'],round_number)
             self.g.receive(2178,MessageReader(number(1)))
             replies = self.g.receive(2182,MessageReader(number(1)))
             self.assertEqual(actions.mid(replies[-1]),2139)
-            self.assertFalse({694,695,696,2148,2158,3458} & {actions.mid(p) for p in replies})
+            self.assertFalse({694,695,696,2148,2158,3458,4552} & {actions.mid(p) for p in replies})
             self.assertEqual((self.g.battle['hp'],self.g.battle['mp']),(150,50))
-            self.g.receive(2184,MessageReader(b''))
+            replies=self.g.receive(2184,MessageReader(b''))
+            self.assertEqual(replies[:2],(nums(4552,round_number+1),nums(2135,round_number+1)))
+            self.assertEqual([actions.mid(p) for p in replies].count(4552),1)
 
     def test_battle_hit_and_cast_update_only_the_changed_power_fields(self):
         runtime,fighters = self.runtime()
