@@ -8,8 +8,9 @@ from time import monotonic
 
 from native946_codec import packet
 from native946_codec import text_notice
-REFERENCE_WIRE_VERSION=13
-BATTLE_ORDER_REQUESTS=frozenset({2176,2177,2178,2181,2182,2183,2185})
+REFERENCE_WIRE_VERSION=15
+HERO_ORDER_REQUESTS=frozenset({2176,2177,2178,2185})
+BATTLE_ORDER_REQUESTS=HERO_ORDER_REQUESTS | {2181,2182,2183}
 
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
@@ -59,6 +60,9 @@ class BattleActions:
         if mid not in BATTLE_ORDER_REQUESTS or not battle or battle['phase']!='input':return ()
         actor=battle.get('input_actor')
         if actor in battle.get('orders',{}):return ()
+        # A late hero order cannot cancel the guardian's already-open input.
+        pet=battle.get('pet')
+        if mid in HERO_ORDER_REQUESTS and battle['hp']<=0 and pet and actor==pet['id']:return ()
         return retry_input_packets(actor,battle.get('input_deadline'))
 
     @staticmethod
@@ -150,7 +154,9 @@ class BattleActions:
         return self.queue_order(actor,protect_order(fighters[actor],target,fighters))
 
     def queue_order(self,actor_id,order,*,replace=False):
-        battle=self.battle;orders=battle.setdefault('orders',{})
+        battle=self.battle
+        if self.solo_input_expired():return None
+        orders=battle.setdefault('orders',{})
         if actor_id in orders and not replace:return None
         from native946_combat_control import blocked,can_select_order
         from native946_role_battle import solo_fighters
@@ -263,6 +269,7 @@ class BattleActions:
 
     def apply_medicine_order(self,order):
         from native946_progression import DATA, medicine_effects
+        from native946_role_battle import solo_fighters
 
         subject,name=self.medicine_target(order['target'])
         with self.progression.transaction() as db:
@@ -282,9 +289,9 @@ class BattleActions:
                   if restored else name+'当前状态已满，未消耗药品。')
         # These are native queued power-bar updates. No unrelated spell or
         # ordinary melee animation is substituted for a medicine action.
-        return [self.battle_vitals_packet(subject,order['target']),text_notice(text)]
+        fighter = dict(solo_fighters(self)[order['target']], hp=subject['hp'], mp=subject['mp'])
+        return [self.battle_vitals_packet(fighter),text_notice(text)]
 
-    def battle_vitals_packet(self,subject,target=None):
-        if target is None:target=subject['id']
-        return numbers(2148,target,subject['hp'],subject.get('hp_limit',subject['hpmax']),subject['hpmax'],
-                       subject['mp'],subject['mpmax'],subject['mpmax'],0,100,0)
+    def battle_vitals_packet(self,subject):
+        from native946_role_battle import fighter_vitals_packet
+        return fighter_vitals_packet(subject)

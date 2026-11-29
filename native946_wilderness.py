@@ -10,7 +10,7 @@ from time import monotonic, time
 import json
 
 from native946_codec import experience_notice_lines, packet, screen_notice, text_notice
-from native946_battle_actions import round_start_packets
+from native946_battle_actions import HERO_ORDER_REQUESTS, round_start_packets
 from native946_storage import transaction
 
 DATA=json.loads(Path(__file__).with_name('native946_wilderness_data.json').read_text('utf8'))
@@ -236,11 +236,10 @@ class WildBattle:
             if f.get('removed'):continue
             if f['kind']=='shadow':continue
             result.append(game.fighter(f['id'],f['type'],f['name'],f['camp'],1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level']))
+            result.append(game.battle_vitals_packet(f))
             if f['kind']=='hero':
                 from native946_role_battle import fighter_entry
-                result.append(numbers(2148,f['id'],f['hp'],f.get('hp_limit',f['hpmax']),f['hpmax'],f['mp'],f['mpmax'],f['mpmax'],f.get('role_anger',6),10,0))
                 result.extend(fighter_entry(f,self.id))
-            else:result.append(game.battle_vitals_packet(f))
         for f in self.state['fighters'].values():
             if f.get('kind')=='shadow' and not f.get('removed') and f['hp']>0:
                 result.append(packet(2129,['number','number','string','string','number','number','number'],[f['id'],f['shadow_owner'],f['name'],'魔影',f['type'],0,0]))
@@ -420,6 +419,9 @@ class WildBattle:
                 self.recover_after_battle(db)
             self.finish(False);return ()
         if monotonic()>=state['deadline']:return ()
+        if mid in HERO_ORDER_REQUESTS and state['fighters'][cid]['hp']<=0 and self.pending_actor(cid) is not None:
+            # Reject the expired hero input without reopening the guardian's input.
+            return notice('该战斗单位当前不能行动。')
         actor=self._actor(cid,mid in (2181,2182,2183))
         from native946_combat_control import blocked,can_select_order
         if not can_select_order(actor,state['round']):
@@ -718,8 +720,9 @@ class WildBattle:
             late = self.state.setdefault('late_round_ends', {})
             for cid in waiting:
                 late[cid] = late.get(cid, 0) + 1
-        from native946_role_battle import INPUT_SECONDS,input_status_packets
+        from native946_role_battle import INPUT_SECONDS,advance_battle_anger,input_status_packets
         self.state.update(phase='input',round=self.state['round']+1,orders={},input_ended={cid:set() for cid in self.games},acks=set(),deadline=monotonic()+INPUT_SECONDS)
+        anger_packets = advance_battle_anger(self.state['fighters'])
         status_packets=input_status_packets(self.state['fighters'],self.state['round'])
         from native946_zhuziguo_bell import next_round
         bell_packets=next_round(self.state)
@@ -727,7 +730,7 @@ class WildBattle:
         artifact_next_round(self.state)
         required=self.required()
         if not required:self.state['deadline']=monotonic()
-        self.project();self.broadcast(*round_start_packets(self.state['round']),*status_packets,*bell_packets)
+        self.project();self.broadcast(*round_start_packets(self.state['round']),*anger_packets,*status_packets,*bell_packets)
         for cid,g in self.games.items():
             updates=artifact_view(self.state,cid)
             if updates:self.service.enqueue(g,*updates)

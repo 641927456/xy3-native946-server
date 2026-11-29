@@ -82,6 +82,46 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(self.game.battle['enemy_hp'],self.game.battle['enemy_hpmax'])
         self.assertEqual(self.game.battle['phase'],'input')
 
+    def test_training_keeps_guardian_input_after_hero_death_until_both_are_down(self):
+        from native946_role_battle import nums, solo_fighters
+
+        hero = self.character['id']
+        pet = self.game.summons.claim_starter()
+        self.game.progression.set_vitals(1, 50)
+        self.game.begin_battle()
+        fighters = solo_fighters(self.game)
+        self.assertNotEqual(fighters[hero]['hp'], 0)
+        hit = dict(miss=False, effect=0, damage=20)
+        with patch('native946_book_combat.roll', return_value=hit):
+            self.call(2178, number(1))
+            death = self.call(2182, number(1))
+        self.assertIn(nums(2142, hero, 2), death)
+        self.assertGreater(fighters[pet]['hp'], 0)
+
+        with patch('native946_gameplay.monotonic', return_value=100):
+            next_round = self.call(2184)
+            self.assertIn(nums(2151, pet, 45, 0), next_round)
+            self.assertNotIn(nums(2146), next_round)
+            self.assertNotIn(nums(5349), next_round)
+            stale = self.call(2178, number(1))
+            self.assertNotIn(nums(5349), stale if isinstance(stale, tuple) else (stale,))
+            self.assertEqual(self.game.battle['input_actor'], pet)
+            self.assertEqual(self.game.battle['orders'], {})
+
+        with patch('native946_book_combat.roll', return_value=hit), patch('native946_gameplay.monotonic', return_value=110):
+            guardian_round = self.call(2181, number(3) + number(0))
+        self.assertIn(nums(2152, pet), guardian_round)
+        self.assertNotIn(nums(2152, hero), guardian_round)
+        self.assertNotIn(nums(2758), guardian_round)
+        with patch('native946_gameplay.monotonic', return_value=200):
+            self.assertIn(nums(2151, pet, 45, 0), self.call(2184))
+        self.game.battle['pet']['hp'] = 1
+        with patch('native946_book_combat.roll', return_value=hit), patch('native946_gameplay.monotonic', return_value=210):
+            self.call(2182, number(1))
+        self.assertEqual(self.game.battle['pet']['hp'], 0)
+        self.assertIn(nums(2146), self.call(2184))
+        self.assertIsNone(self.game.battle)
+
     def test_training_background_uses_current_scene(self):
         for scene, background in ((2011, 2207), (2016, 2210), (2266, 0)):
             with self.subTest(scene=scene):
@@ -169,6 +209,24 @@ class GameplayTests(unittest.TestCase):
         self.assertIn(packet(2758,[],[]),replies)
         self.assertIsNone(self.game.tick(200))
         self.assertEqual(self.game.battle['enemy_hp'],152)
+
+    def test_training_ignores_orders_at_deadline_before_the_timeout_tick(self):
+        pet = self.game.summons.claim_starter()
+        hero = self.character['id']
+        with patch('native946_gameplay.monotonic', return_value=100):
+            self.game.begin_battle()
+        with patch('native946_gameplay.monotonic', return_value=144.99):
+            self.assertIn(packet(2151, ['number'] * 3, [pet, 1, 0]), self.call(2178, number(1)))
+        with patch('native946_gameplay.monotonic', return_value=145):
+            self.assertIsNone(self.call(2182, number(1)))
+            self.assertIsNone(self.call(2181, number(3) + number(0)))
+        self.assertEqual(self.game.battle['phase'], 'input')
+        self.assertEqual(set(self.game.battle['orders']), {hero})
+        self.assertFalse(self.game.battle.get('timeout_notified'))
+        replies = self.game.tick(145)
+        self.assertIn(packet(2167, [], []), replies)
+        self.assertEqual(self.game.battle['orders'][hero]['kind'], 'defend')
+        self.assertEqual(self.game.battle['orders'][pet]['kind'], 'attack')
 
     def test_round_end_ack_advances_and_wakes_native_processor(self):
         with patch('native946_gameplay.monotonic',return_value=100):self.game.begin_battle()

@@ -27,7 +27,7 @@ if _world is not None and _world.world().data.get('route_revision', 0) < 1:
     _world.world().warm()
 
 import native946_battle_actions as _battle_actions
-if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<13:reload(_battle_actions)
+if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<15:reload(_battle_actions)
 from native946_battle_actions import BattleActions, round_start_packets
 _innate_effects=sys.modules.get('native946_innate_effects')
 if _innate_effects is not None and getattr(_innate_effects,'WIRE_VERSION',0)<10:reload(_innate_effects)
@@ -608,7 +608,8 @@ class NativeGameplay(BattleActions):
         self.battle.update(enemy_hp=target_hp,enemy_hpmax=target_hp)
         self.battle['orders'] = {}
         from native946_race_fabao_battle import initialize as artifact_initialize, view as artifact_view
-        artifact_initialize(self.battle,solo_fighters(self),{cid:self})
+        fighters = solo_fighters(self)
+        artifact_initialize(self.battle,fighters,{cid:self})
         input_seconds=self.begin_input(cid)
         self.last_event = {"action": "battle_started", "character_id": cid}
         return (
@@ -619,13 +620,13 @@ class NativeGameplay(BattleActions):
                           "number", "number", ("array", "weapon2_skill")],
                    [world().battle_map(self.character['map_id']), 0, 0, 0, 0, "训练木偶", 0, 100, 100, []]),
             self.fighter(cid, self.character["role_id"], self.character["name"], 4, 1,level=stats['level']),
-            numbers(2148, cid, stats['hp'], stats['hpmax'], stats['hpmax'], stats['mp'], stats['mpmax'], stats['mpmax'], 6, 10, 0),
-            *fighter_entry(solo_fighters(self)[cid],self.battle['id']),
+            self.battle_vitals_packet(fighters[cid]),
+            *fighter_entry(fighters[cid],self.battle['id']),
             self.fighter(ENEMY_ID, 211, "训练木偶", 3, 2),
             *((numbers(4206, pet['id']), self.fighter(pet['id'], pet['type'], pet['name'], 4, 3, 6, pet['level']),
-               numbers(2148, pet['id'], pet['hp'], pet['hpmax'], pet['hpmax'], pet['mp'], pet['mpmax'], pet['mpmax'], 0, 100, 0))
+               self.battle_vitals_packet(pet))
               if self.battle['pet'] else ()),
-            numbers(2148, ENEMY_ID, target_hp, target_hp, target_hp, 0, 0, 0, 0, 100, 0),
+            self.battle_vitals_packet(fighters[ENEMY_ID]),
             *Cosmetics(self).enter_effects(),self.progression.combat_skills_packet(),
             *((guardian_skills_packet(pet),) if pet else ()),
             *artifact_view(self.battle,cid),
@@ -690,6 +691,7 @@ class NativeGameplay(BattleActions):
                     order=validate_order(actor,skill_id,target,fighters)
             except (InsufficientGuardianMana,InsufficientHeroMana):
                 reply=self.queue_order(actor_id,dict(kind='attack',skill=NORMAL_ATTACK,target=ENEMY_ID,defend=False))
+                if reply is None:return None
                 label='守护' if pet else '人物'
                 notice=text_notice(label+'法力不足，本次改用普通攻击。')
                 return (notice,*reply) if isinstance(reply,tuple) else (notice,reply)
@@ -707,6 +709,10 @@ class NativeGameplay(BattleActions):
             battle['input_ended']=[]
             self._background_round=None
         return max(1,ceil(battle['input_deadline']-now))
+
+    def solo_input_expired(self):
+        deadline=self.battle.get('input_deadline')
+        return deadline is not None and monotonic()>=deadline
 
     def end_input(self, actor):
         ended=self.battle.setdefault('input_ended',[])
@@ -805,7 +811,9 @@ class NativeGameplay(BattleActions):
         battle=self.battle
         if battle is None or battle['phase']!='drawing':return None
         if not drawing_timed_out and not battle.get('round_end_received'):return None
-        if battle['victory'] or battle['hp']==0:
+        guardian=battle.get('pet')
+        guardian_alive=guardian and guardian['hp']>0 and not guardian.get('removed')
+        if battle['victory'] or (battle['hp']<=0 and not guardian_alive):
             return self.finish_battle(battle['victory'], completed=True, drawing_timed_out=drawing_timed_out)
         if drawing_timed_out:
             battle['late_round_ends'] = battle.get('late_round_ends', 0) + 1
@@ -816,13 +824,14 @@ class NativeGameplay(BattleActions):
         from native946_race_fabao_battle import next_round as artifact_next_round, view as artifact_view
         artifact_next_round(battle)
         artifact_packets=artifact_view(battle,self.character['id'])
-        from native946_role_battle import solo_required
+        from native946_role_battle import advance_battle_anger, solo_fighters, solo_required
+        anger_packets = advance_battle_anger(solo_fighters(self))
         required=solo_required(self)
         actor=required[0] if required else self.character['id']
         input_seconds=self.begin_input(actor)
         round_packets=round_start_packets(battle['round'])
-        if not required:return (*round_packets,*artifact_packets,self.resolve_round())
-        return (*round_packets,*artifact_packets,numbers(2151,actor,input_seconds,0),numbers(2139,2))
+        if not required:return (*round_packets,*anger_packets,*artifact_packets,self.resolve_round())
+        return (*round_packets,*anger_packets,*artifact_packets,numbers(2151,actor,input_seconds,0),numbers(2139,2))
 
     def _tick_local(self, now=None):
         """Socket-thread timer: a native countdown alone only closes its UI."""
@@ -933,12 +942,14 @@ class NativeGameplay(BattleActions):
             from native946_combat_control import blocked
             from native946_role_battle import solo_fighters
             if blocked(solo_fighters(self)[actor['id']],battle['round']):return None
-        notify=bool(target==0 and battle and battle['phase']=='input' and actor
+        # A guardian going first after its hero falls can send F5's default
+        # target. Reopening auto here would replace the active native panel.
+        notify=bool(target==0 and battle and battle['phase']=='input' and actor and (not pet or battle['hp']>0)
                     and actor['id'] not in battle.get('orders',{}) and not battle.get('timeout_notified'))
         replies=self.attack(pet=pet)
-        if notify:
+        if notify and replies:
             return (*self.timeout_notice(True),
-                    *(replies if isinstance(replies,tuple) else (replies,) if replies else ()))
+                    *(replies if isinstance(replies,tuple) else (replies,)))
         return replies
 
     def timeout_notice(self, enable_auto):
