@@ -6,7 +6,7 @@ import ast
 import unittest
 from unittest.mock import patch
 from native946_codec import number,packet
-from native946_role_battle import InsufficientHeroMana,Runtime,description,mana_cost,nums,profile,solo_fighters,validate_order
+from native946_role_battle import InsufficientHeroMana,Runtime,advance_battle_anger,description,mana_cost,nums,profile,solo_fighters,validate_order
 from native946_gameplay import ENEMY_ID
 from native946_login import MessageReader
 import test_native946_battle_actions as actions
@@ -95,13 +95,16 @@ class BattlePresentationTests(unittest.TestCase):
                 self.assertEqual([p for p in runtime.out if actions.mid(p) == 4830], expected)
                 self.g.battle = None
 
-    def test_two_idle_training_rounds_do_not_refresh_power_or_hero_attributes(self):
+    def test_idle_training_rounds_gain_anger_without_refreshing_other_power(self):
         self.p.set_vitals(150,50)
         entry=self.g.begin_battle()
         first_input=next(i for i,p in enumerate(entry) if actions.mid(p)==2151)
         self.assertEqual(entry[first_input-2:first_input],(nums(4552,1),nums(2135,1)))
-        solo_fighters(self.g)[ENEMY_ID]['controls'] = {'seal':2}
-        for round_number in (1,2):
+        fighters=solo_fighters(self.g)
+        hero=fighters[self.p.cid]
+        self.assertIn(nums(2148,hero['id'],hero['hp'],hero['hpmax'],hero['hpmax'],hero['mp'],hero['mpmax'],hero['mpmax'],4,6,0),entry)
+        fighters[ENEMY_ID]['controls'] = {'seal':3}
+        for round_number in (1,2,3):
             self.assertEqual(self.g.battle['round'],round_number)
             self.g.receive(2178,MessageReader(number(1)))
             replies = self.g.receive(2182,MessageReader(number(1)))
@@ -111,6 +114,29 @@ class BattlePresentationTests(unittest.TestCase):
             replies=self.g.receive(2184,MessageReader(b''))
             self.assertEqual(replies[:2],(nums(4552,round_number+1),nums(2135,round_number+1)))
             self.assertEqual([actions.mid(p) for p in replies].count(4552),1)
+            expected = [nums(2158,hero['id'],8,round_number+4)] if round_number<3 else []
+            self.assertEqual([p for p in replies if actions.mid(p)==2158],expected)
+            self.assertEqual(hero['role_anger'],min(6,round_number+4))
+            self.g.receive(2184,MessageReader(b''))
+            self.assertEqual(self.g.battle['round'],round_number+1)
+
+    def test_anger_advances_for_players_in_both_camps(self):
+        hero = dict(id=11, kind='hero', camp=4, hp=1000, hpmax=1000, mp=20, mpmax=20)
+        opponent = dict(hero, id=12, camp=3)
+        guardian = dict(hero, id=21, kind='pet', owner=11, role_anger=10)
+        monster = dict(hero, id=31, kind='enemy', camp=3, role_anger=10)
+        fighters = {actor['id']:actor for actor in (hero,opponent,guardian,monster)}
+        runtime = Runtime(fighters, {}, 1, Random(0), {})
+        for attacker,target in ((hero,opponent),(opponent,hero),(guardian,monster),(monster,guardian)):
+            self.assertEqual(runtime.damage(attacker,target,50),50)
+        for creature in (guardian,monster):
+            self.assertNotIn('role_anger',creature)
+            self.assertEqual(self.g.battle_vitals_packet(creature),
+                             nums(2148,creature['id'],950,1000,1000,20,20,20,-1,-1,0))
+        self.assertEqual((hero['role_anger'],opponent['role_anger']),(4,4))
+        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,5),nums(2158,12,8,5)])
+        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,6),nums(2158,12,8,6)])
+        self.assertEqual(advance_battle_anger(fighters),[])
 
     def test_battle_hit_and_cast_update_only_the_changed_power_fields(self):
         runtime,fighters = self.runtime()
@@ -129,11 +155,8 @@ class BattlePresentationTests(unittest.TestCase):
         mana = nums(2158,hero['id'],4,hero['mp'])
         self.assertEqual(runtime.out.count(mana), 1)
         self.assertLess(runtime.out.index(mana),runtime.out.index(nums(2126,1)))
-        self.assertGreater(hero['role_anger'], before_anger)
-        self.assertEqual([p for p in runtime.out if p.startswith(nums(2158,hero['id'],8))],
-                         [nums(2158,hero['id'],8,hero['role_anger'])])
-        self.assertLess(runtime.out.index(nums(2126,2)),
-                        runtime.out.index(nums(2158,hero['id'],8,hero['role_anger'])))
+        self.assertEqual(hero['role_anger'], before_anger)
+        self.assertFalse(any(p.startswith(nums(2158,hero['id'],8)) for p in runtime.out))
         self.assertNotIn(nums(2158,hero['id'],1,hero['hp']),runtime.out)
         self.assertFalse({2148,3458} & {actions.mid(p) for p in runtime.out})
 
@@ -698,7 +721,7 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(hero['hp_limit'],972)
         self.assertIn(nums(2158,hero['id'],2,972),runtime.out)
         self.assertEqual(self.g.battle_vitals_packet(hero),
-                         nums(2148,hero['id'],hero['hp'],972,1000,hero['mp'],hero['mpmax'],hero['mpmax'],0,100,0))
+                         nums(2148,hero['id'],hero['hp'],972,1000,hero['mp'],hero['mpmax'],hero['mpmax'],4,6,0))
         hero['role_shields']['element']=1
         self.assertEqual(runtime.damage(enemy,hero,100,'water'),0)
         self.assertEqual(hero['hp_limit'],972)

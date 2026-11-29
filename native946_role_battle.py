@@ -439,6 +439,30 @@ def fighter_entry(actor,battle_id):
             nums(3458,actor['id'],wrath,RULE['wrath_max']))
 
 
+def fighter_vitals_packet(actor):
+    if actor.get('kind') == 'hero':
+        anger_max = RULE['anger_max']
+        anger = min(anger_max, actor.get('role_anger', RULE['anger_start']))
+    else:
+        # The native client skips the battle spirit bar for negative values.
+        anger = anger_max = -1
+    return nums(2148, actor['id'], actor['hp'], actor.get('hp_limit', actor['hpmax']),
+                actor['hpmax'], actor['mp'], actor['mpmax'], actor['mpmax'], anger, anger_max, 0)
+
+
+def advance_battle_anger(fighters):
+    replies = []
+    for actor in fighters.values():
+        if actor.get('kind') != 'hero' or actor.get('removed') or actor['hp'] <= 0:
+            continue
+        before = actor.get('role_anger', RULE['anger_start'])
+        after = min(RULE['anger_max'], before + RULE['anger_per_round'])
+        actor['role_anger'] = after
+        if after != before:
+            replies.append(nums(2158, actor['id'], 8, after))
+    return replies
+
+
 def stick_capacity(actor, rng):
     rank = level(actor, 7503)
     if rank >= 10:
@@ -512,7 +536,11 @@ class Runtime:
 
     def prepare(self,f,*,entry=True):
         # Units may join after Runtime construction, during another actor's turn.
-        f.setdefault('controls',{});f.setdefault('role_buffs',[]);f.setdefault('role_shields',{});f.setdefault('role_stacks',{});f.setdefault('role_cooldowns',{});f.setdefault('role_anger',RULE['anger_start']);f.setdefault('role_stick',0)
+        f.setdefault('controls',{});f.setdefault('role_buffs',[]);f.setdefault('role_shields',{});f.setdefault('role_stacks',{});f.setdefault('role_cooldowns',{});f.setdefault('role_stick',0)
+        if f.get('kind') == 'hero':
+            f['role_anger'] = min(RULE['anger_max'], f.get('role_anger', RULE['anger_start']))
+        else:
+            f.pop('role_anger', None)
         f.setdefault('role_wrath',RULE['wrath_start'])
         if f.get('kind')=='hero' and not f.get('role_initialized'):
             f['role_initialized']=1;f['role_stick_max']=stick_capacity(f,self.rng)
@@ -656,7 +684,7 @@ class Runtime:
         fighter_id = f['id']
         current = self.power_values(f)
         if initialize:
-            self.out.append(nums(2148,fighter_id,*(current[i] for i in range(1,7)),f['role_anger'],RULE['anger_max'],0))
+            self.out.append(fighter_vitals_packet(f))
         else:
             previous = self.sent_power[fighter_id]
             for index,value in current.items():
@@ -1032,7 +1060,6 @@ class Runtime:
                 sleep=t.get('role_control_info',{}).get('faint',{})
                 threshold=max(sleep.get('wake_threshold',0),(t['hpmax']*sleep.get('wake_hp_percent',0)+99)//100)
                 if actual>=max(1,threshold):self.cleanse(a,t,('faint',))
-            a['role_anger']=min(RULE['anger_max'],a['role_anger']+1)
             self.gain_wrath(a, t, actual)
         self.bars(t)
         if actual and a is not t:self.bars(a)
@@ -1446,7 +1473,8 @@ class Runtime:
         family=meta['family'];mana=mana_cost(a,meta);free=self.child_proc(a,775)
         feng_power = spell_feng_power(a,sid)
         if a['mp']<mana and not free:return False  # A queued player action can use a normal attack instead.
-        if a['role_anger']<meta['anger']:return
+        anger_cost = meta['anger']
+        if a.get('role_anger', 0) < anger_cost:return
         if a['role_wrath']<meta.get('wrath',0):return
         if family != 'cleanse' and not self.action_gushu(a,True):return
         guard_resistance=guard_human_resistance(a,sid) if 81<=sid<=85 else 0
@@ -1462,7 +1490,8 @@ class Runtime:
                 except ValueError:return
         if not free:a['mp']-=mana
         elif a.get('role_child'):self.group(a,[a],free,True);self.end()
-        a['role_anger']-=meta['anger'];a['role_wrath']-=meta.get('wrath',0);a['role_last_spell']=sid;self.cast_stack(a,meta)
+        if anger_cost:a['role_anger']-=anger_cost
+        a['role_wrath']-=meta.get('wrath',0);a['role_last_spell']=sid;self.cast_stack(a,meta)
         if sid == FEIXUE_WUHEN:
             a['role_cooldowns']['skill:'+str(sid)] = self.round + SPELL_LOCK_COOLDOWN
         sticks=a.get('role_stick',0)
@@ -1665,7 +1694,7 @@ class Runtime:
                     if level(a,7243):self.buff(t,'role_spell_taken',level(a,7243)*10,2,7243)
                 self.reveal(a,t)
         if family in ELEMENTS:self.apply_jade_spell_debuff(a,targets)
-        if meta['source']=='secret' and meta['anger']<=3 and self.proc(a,7442):a['role_anger']=min(RULE['anger_max'],a['role_anger']+1)
+        if a.get('kind')=='hero' and meta['source']=='secret' and anger_cost<=3 and self.proc(a,7442):a['role_anger']=min(RULE['anger_max'],a['role_anger']+1)
         if 1701<=sid<=1705:a['role_stick']=min(a.get('role_stick_max',2),a.get('role_stick',0)+1)
         if family=='stick':self.out.extend(stick_packets(a))
         self.bars(a);self.end()
@@ -1935,7 +1964,7 @@ class InsufficientHeroMana(ValueError):
 
 def validate_order(actor,sid,target,fighters):
     meta=owned_profile(actor,sid)
-    if actor.get('role_anger',RULE['anger_start'])<meta['anger']:raise ValueError('战意不足。')
+    if actor.get('role_anger', RULE['anger_start'] if actor.get('kind') == 'hero' else 0) < meta['anger']:raise ValueError('战意不足。')
     if actor.get('role_wrath',RULE['wrath_start'])<meta.get('wrath',0):raise ValueError('怨气不足。')
     if target not in fighters:raise ValueError('目标不在当前战斗中。')
     if sid == LIULI_LAMP:
@@ -2150,8 +2179,9 @@ def solo_required(game):
 def resolve_solo(game):
     from native946_gameplay import ENEMY_ID
     from native946_book_combat import local_rng
-    b=game.battle;cid=game.character['id'];packets=list(game.end_input(cid));pet=b.get('pet')
-    if pet:packets.extend(game.end_input(pet['id']))
+    b=game.battle;cid=game.character['id'];pet=b.get('pet')
+    packets=list(game.end_input(cid)) if b['hp']>0 else []
+    if pet and pet['hp']>0 and not pet.get('removed'):packets.extend(game.end_input(pet['id']))
     changed=b['orders'].get(cid,{}).get('kind') in ('summon','dismiss')
     if changed:packets.extend(game.apply_guardian_order(b['orders'][cid]))
     fighters=solo_fighters(game);orders={}

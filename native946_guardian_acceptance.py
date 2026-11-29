@@ -53,4 +53,4 @@ def run(login,request):
     login._acceptance_reply=dict(skill=skill,summon_id=sid,source_mp=guardian['mpmax'],
                                   expected_retaliation_attack=guardian['attack'],
                                   hero_max_hp=hero['hpmax'],fixture_round=1)
-    return (*sync,*replies,nums(2148,ENEMY_ID,100000,100000,100000,0,0,0,0,100,0),nums(2167))
+    return (*sync,*replies,game.battle_vitals_packet(fighters[ENEMY_ID]),nums(2167))

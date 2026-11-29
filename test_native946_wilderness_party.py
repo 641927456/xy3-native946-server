@@ -82,6 +82,27 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertNotIn(5349,[mid(p) for p in replies])
         self.assertIn(2146,[mid(p) for p in replies])
 
+    def test_wild_stale_hero_order_does_not_cancel_the_surviving_guardians_auto(self):
+        from native946_role_battle import nums
+
+        battle = self.battle(party=False, pet=True)
+        hero = self.a.character['id']
+        pet = battle.current_pet(hero)['id']
+        battle.state['fighters'][hero]['hp'] = 0
+        battle.state['phase'] = 'drawing'
+        replies = self.call(self.a, 2184)
+        self.assertEqual([MessageReader(p[3:]).integer() for p in replies if mid(p) == 2151], [pet])
+        self.assertEqual([mid(p) for p in self.call(self.a, 2757)], [2756])
+
+        stale = self.call(self.a, 2178, 1)
+        self.assertNotIn(5349, map(mid, stale))
+        self.assertNotIn(2151, map(mid, stale))
+        self.assertEqual(battle.pending_actor(hero), pet)
+        guardian_round = self.call(self.a, 2182, 1)
+        self.assertIn(nums(2152, pet), guardian_round)
+        self.assertNotIn(nums(2152, hero), guardian_round)
+        self.assertIn(nums(2167), guardian_round)
+
     def test_battle_direction_marks_follow_current_team_authority(self):
         from native946_login import string_field
 
@@ -187,6 +208,45 @@ class WildernessPartyTests(unittest.TestCase):
             self.assertNotIn(nums(2158, hero_ids[1], 7, incremented), replies)
         self.assertEqual([p for p in battle.entry(self.b) if mid(p) == 3458],
                          [nums(3458, hero_ids[0], incremented, 1000), initial[1]])
+
+    def test_round_anger_reaches_each_member_and_reentry_keeps_the_current_value(self):
+        from native946_role_battle import nums
+
+        battle = self.battle(pet=True)
+        fighters = battle.state['fighters']
+        heroes = [game.character['id'] for game in self.games]
+
+        def entry_anger(game):
+            values = {}
+            for reply in battle.entry(game):
+                if mid(reply) != 2148:
+                    continue
+                reader = MessageReader(reply[3:])
+                fields = [reader.integer() for _ in range(10)]
+                values[fields[0]] = tuple(fields[7:9])
+            return values
+
+        self.assertEqual(entry_anger(self.a),{fid:(4,6) if f['kind']=='hero' else (-1,-1)
+                                              for fid,f in fighters.items()})
+        for enemy in battle.enemies():
+            enemy['controls'] = {'seal':1}
+        for game in self.games:
+            self.svc.drain(game)
+            self.call(game,2178,1)
+            self.call(game,2182,1)
+        self.assertEqual(battle.state['phase'],'drawing')
+        for game in self.games:
+            self.svc.drain(game)
+        self.call(self.a,2184)
+        self.call(self.a,2184)
+        self.assertEqual(battle.state['round'],1)
+        second = self.call(self.b,2184)
+        for replies in (self.svc.drain(self.a),second + self.svc.drain(self.b)):
+            start_input = next(i for i,reply in enumerate(replies) if mid(reply)==2151)
+            self.assertEqual([reply for reply in replies[:start_input] if mid(reply)==2158],
+                             [nums(2158,fid,8,5) for fid in heroes])
+        self.assertEqual(entry_anger(self.b),{fid:(5,6) if f['kind']=='hero' else (-1,-1)
+                                              for fid,f in fighters.items()})
 
     def test_guardian_death_and_flash_complete_the_round_for_all_five_clients(self):
         from native946_guardian_magic import skills_packet

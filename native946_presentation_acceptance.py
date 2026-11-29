@@ -70,7 +70,7 @@ def run(login,request):
             visual_packets.extend((*control_status_packets(hero,1),skills_packet(pet)))
         b.update(enemy_hp=enemy['hp'],enemy_hpmax=enemy['hpmax'])
         login._acceptance_reply=dict(case=case,hero_id=hero['id'],pet_id=pet['id'],enemy_id=enemy['id'])
-        return (*replies,*visual_packets,nums(2148,enemy['id'],enemy['hp'],enemy['hpmax'],enemy['hpmax'],0,0,0,0,100,0),
+        return (*replies,*visual_packets,game.battle_vitals_packet(enemy),
                 game.battle_vitals_packet(pet),game.battle_vitals_packet(hero),nums(2167))
     b=game.battle
     if not b or b.get('guardian_acceptance')!='presentation' or b['phase']!='input':

@@ -303,7 +303,7 @@ class ProgressionTests(unittest.TestCase):
     def test_battle_health_wire_uses_hp_min_max_and_indexed_updates(self):
         game=NativeGameplay(self.character,self.characters,lambda:())
         init=next(p for p in game.begin_battle() if p[:3]==b'\x00\x64\x08' and len(p)>8 and MessageReader(p[3:]).integer()==ENEMY_ID)
-        r=MessageReader(init[3:]);self.assertEqual([r.integer() for _ in range(10)],[ENEMY_ID,228,228,228,0,0,0,0,100,0])
+        r=MessageReader(init[3:]);self.assertEqual([r.integer() for _ in range(10)],[ENEMY_ID,228,228,228,0,0,0,-1,-1,0])
         replies=game.receive(2185,MessageReader(number(9)+number(6100)+number(ENEMY_ID)))
         self.assertEqual(game.battle['mp'],238)
         updates=[]
