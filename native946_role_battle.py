@@ -500,6 +500,16 @@ class Runtime:
         for f in fighters.values():self.prepare(f,entry=False)
         from native946_innate_effects import prepare as innate_prepare
         for f in list(fighters.values()):innate_prepare(self,f)
+    def sanjie_invulnerable(self,t):
+        """三界令护阵无敌：震慑仍可抽法力，但 HP 伤害无效。"""
+        until=t.get('sanjie_immune_until',0)
+        if until and self.round<=until:return True
+        floor=t.get('sanjie_immune_while_minions')
+        if floor is not None:
+            minions=[f for f in self.living(3) if f['id']!=t['id']]
+            return len(minions)>=floor
+        return False
+
     def prepare(self,f,*,entry=True):
         # Units may join after Runtime construction, during another actor's turn.
         f.setdefault('controls',{});f.setdefault('role_buffs',[]);f.setdefault('role_shields',{});f.setdefault('role_stacks',{});f.setdefault('role_cooldowns',{});f.setdefault('role_anger',RULE['anger_start']);f.setdefault('role_stick',0)
@@ -745,6 +755,9 @@ class Runtime:
     def kill(self,a,t,*,active=False,preserve_numbers=False):
         if t['hp']>0 or t.get('removed'):return
         if t['role_shields'].get('endure',0):self.shield(t,'endure');t['hp']=1;self.bars(t);return
+        battle=getattr(self,'battle',None)
+        prevent=getattr(battle,'prevent_sanjie_death',None)
+        if prevent is not None and prevent(self,a,t):return
         from native946_guardian_passives import ready,death_effects
         if ready(t):
             events=death_effects(t,a,self.fighters.values(),self.rng,apply=False,runtime=self)
@@ -791,6 +804,8 @@ class Runtime:
             if targets and self.rng.randrange(10000)<min(10000,10192*stunt_scale(a,4908)//10000):
                 a['role_bell_follow_round']=self.round
                 self.attack(a,targets[self.rng.randrange(len(targets))])
+        on_down=getattr(battle,'on_fighter_down',None)
+        if on_down is not None:on_down(self,a,t)
 
     def flash_guardian(self,victim):
         from native946_guardian_magic import skills_packet
@@ -1001,6 +1016,7 @@ class Runtime:
                 if skill in known(t):
                     cap=max(15,REACTIONS[skill]['hp_cap_percent']-t.get('strength',0)//200)
                     amount=min(amount,t['hpmax']*cap//100)
+        if self.sanjie_invulnerable(t):amount=0
         amount=lethal_guard(self,t,amount)
         t['role_last_damage_family']=family
         floor=int(bool(t.get('capture_training')))
@@ -2006,6 +2022,8 @@ def play_round(runtime,orders,db,*,battle=None):
             if a.get('capture_training'):continue
             targets=runtime.enemies(a)
             if not targets:continue
+            enemy_action=getattr(battle,'sanjie_enemy_action',None) if battle else None
+            if enemy_action is not None and enemy_action(runtime,a,targets):continue
             if 'enemy_spell_percent' in a:
                 t=runtime.rng.choice(targets)
                 interval=a.get('enemy_spell_interval',1)
@@ -2090,6 +2108,7 @@ def resolve_shared(battle,*,input_previews=None):
                 if f.get('kind') not in ('hero','pet'):continue
                 if f['id'] not in state['input_ended'][cid]:local[cid].append(nums(2152,f['id']))
         runtime=Runtime(state['fighters'],battle.games,state['round'],battle.rng,state)
+        runtime.battle=battle
         messages=play_round(runtime,state['orders'],db,battle=battle)
         for cid,values in messages.items():local[cid].extend(values)
         after_round = getattr(battle, 'after_round', None)

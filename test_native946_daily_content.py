@@ -25,6 +25,7 @@ class DailyContentTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         database = Path(temp.name) / 'daily.sqlite3'
         accounts = LocalAccounts(database)
+        self.accounts = accounts
         self.characters = Characters(database)
         self.games = []
         for index in range(2):
@@ -59,6 +60,37 @@ class DailyContentTests(unittest.TestCase):
                 for g in battle.games.values():
                     self.call(g, 2184)
         self.fail('Battle did not finish')
+
+    def fight_sanjie(self, battle):
+        from native946_combat_control import blocked
+
+        # Shorten the disposable fight without bypassing input or settlement.
+        for _ in range(64):
+            if battle.state['phase'] == 'finished':
+                self.assertTrue(battle.state['victory'],f'Battle {battle.task["npc"]} was lost at round {battle.state["round"]}')
+                return
+            if battle.state['phase'] == 'input':
+                for enemy in battle.enemies():
+                    enemy.update(hp=1,hpmax=1,attack=1,initiative=-10)
+                for cid,game in battle.games.items():
+                    if battle.state['phase']!='input':break
+                    actor=battle.pending_actor(cid)
+                    if actor is None:continue
+                    if blocked(battle.state['fighters'][actor],battle.state['round']):
+                        self.call(game,2178 if actor==cid else 2182,1)
+                    else:
+                        enemies=battle.enemies()
+                        round_no=battle.state['round']
+                        targets=[enemy for enemy in enemies if enemy.get('sanjie_immune_until',0)<round_no
+                                 and enemy.get('sanjie_immune_while_minions',len(enemies))>len(enemies)-1]
+                        if targets:
+                            target=next((enemy for enemy in targets if not enemy.get('sanjie_last')),targets[0])
+                            self.call(game,2177 if actor==cid else 2181,3,target['id'])
+                        else:
+                            self.call(game,2178 if actor==cid else 2182,1)
+            if battle.state['phase']=='drawing':
+                for game in battle.games.values():self.call(game,2184)
+        self.fail(f'Three Realms battle {battle.task["npc"]} did not finish: {battle.state["phase"]}')
 
     def team(self):
         lead = self.a.character['id']
@@ -260,35 +292,45 @@ class DailyContentTests(unittest.TestCase):
 
     def accept_sanjie(self, choice):
         self.team()
+        owner='daily2'
+        self.accounts.register(dict(username=owner,password='fixture-only'))
+        character=self.characters.create(owner,'日常测试2',713)
+        third=NativeGameplay(character,self.characters,lambda: ())
+        self.games.append(third)
+        self.call(self.a,2039,third.character['id'])
+        self.call(third,2038,self.a.character['id'])
+        self.assertEqual(len(self.svc.team(self.a.character['id'])['members']),3)
         for game in self.games:self.buff(game)
         self.assertEqual(self.open_npc(2001,4102), [
             '好吧，我愿意接受大唐的任务', '了解如何做任务', '查询队员完成三界令任务情况',
             '我要雇佣侠客帮我完成任务', '算了，让我再考虑一下',
         ])
         c=self.a.character
-        self.position(self.b,2001,c['x'],c['y'])
+        for game in self.games[1:]:self.position(game,2001,c['x'],c['y'])
         choices=menu(next(p for p in self.choose(4102,1) if mid(p)==1025))[1]
         self.assertEqual(len(choices),8)
         self.choose(4102,choice)
 
     def test_sanjie_colleague_roster_and_shared_team_continuation(self):
-        from native946_npc_quests import SANJIE_OPPONENTS
+        from native946_npc_quests import SANJIE_FIGHT_RULES, sanjie_reference
 
         self.accept_sanjie(1)
         for stage,npc in enumerate((4103,4108,4111,2150,2156),1):
-            leader,follower=[Quests(game).active('sanjie') for game in self.games]
-            self.assertEqual((leader['id'],leader['ring'],leader['npc']),
-                             (follower['id'],stage,npc))
-            self.position(self.b,leader['scene'],leader['x'],leader['y'])
+            leader=Quests(self.a).active('sanjie')
+            for game in self.games[1:]:
+                follower=Quests(game).active('sanjie')
+                self.assertEqual((follower['id'],follower['ring'],follower['npc']),
+                                 (leader['id'],stage,npc))
+                self.position(game,leader['scene'],leader['x'],leader['y'])
             self.assertEqual(self.open_npc(leader['scene'],npc),
                              ['任务： [御前比武]','<我找你有其他事>','离开'])
             self.choose(npc,1)
             battle=self.a._wild_battle
-            self.assertIs(battle,self.b._wild_battle)
+            self.assertTrue(all(game._wild_battle is battle for game in self.games))
             self.assertEqual([(e['name'],e['type']) for e in battle.enemies()],
-                             [(e['name'],e['shape']) for e in SANJIE_OPPONENTS[str(npc)]['party']])
-            for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
-            self.fight(battle)
+                             [(unit['name'],sanjie_reference(unit['name'],unit['shape'])[0])
+                              for unit in SANJIE_FIGHT_RULES[str(npc)]['roster']])
+            self.fight_sanjie(battle)
             self.assertEqual(self.points(),4 if stage==5 else 0)
             self.svc.drain(self.a)
             self.assertEqual([mid(p) for p in self.choose(npc,1)], [1183])
@@ -299,26 +341,34 @@ class DailyContentTests(unittest.TestCase):
 
         self.accept_sanjie(3)
         task=Quests(self.a).active('sanjie')
-        self.position(self.b,task['scene'],task['x'],task['y'])
+        for game in self.games[1:]:self.position(game,task['scene'],task['x'],task['y'])
         def quantities():
             return [sum(i['amount'] for i in game.progression.snapshot()['items']
                         if i['type']==6901 and i['page']==8) for game in self.games]
-        self.assertEqual(quantities(),[4,4])
+        self.assertEqual(quantities(),[4,4,4])
         self.assertEqual(self.open_npc(task['scene'],4121)[0],'使用驱邪水（任务： [长安驱邪]）')
         with patch.object(QuestBattle,'entry',side_effect=ValueError('测试开战失败')):
             self.assertIn(98,[mid(p) for p in self.choose(4121,1)])
-        self.assertEqual(quantities(),[4,4])
+        self.assertEqual(quantities(),[4,4,4])
         self.assertTrue(all(game.battle is None for game in self.games))
         self.open_npc(task['scene'],4121)
         self.choose(4121,1)
-        self.assertIs(self.a._wild_battle,self.b._wild_battle)
-        self.assertEqual(quantities(),[3,3])
+        battle=self.a._wild_battle
+        self.assertTrue(all(game._wild_battle is battle for game in self.games))
+        self.assertEqual([(enemy['name'],enemy['type']) for enemy in battle.enemies()[1:]],
+                         [('小鬼甲',2108)]*3)
+        self.assertEqual(quantities(),[3,3,3])
 
     def test_changan_round_grants_rende_once_and_delivers_pending_tokens(self):
         from native946_daily_content import RENDE_TOKEN_TYPE, TOKEN_PAGE
         from native946_npc_quests import RENDE_REWARD_REF
 
         self.accept_sanjie(3)
+        capped=self.games[2]
+        with capped.progression.transaction() as db:
+            db.execute('UPDATE characters SET level=60 WHERE id=?',(capped.character['id'],))
+        capped.character['level']=60
+        capped.progression._cached_snapshot=None
         qp = self.b.progression
         with qp.transaction() as db:
             db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',
@@ -333,17 +383,18 @@ class DailyContentTests(unittest.TestCase):
         for stage, npc in enumerate((4121,4122,4123,4124), 1):
             task = Quests(self.a).active('sanjie')
             self.assertEqual((task['ring'], task['npc']), (stage, npc))
-            self.position(self.b, task['scene'], task['x'], task['y'])
+            for game in self.games[1:]:self.position(game,task['scene'],task['x'],task['y'])
             self.open_npc(task['scene'], npc)
             self.choose(npc,1)
             battle = self.a._wild_battle
-            for enemy in battle.enemies():
-                enemy.update(hp=1,hpmax=1,initiative=-10)
-            self.fight(battle)
+            self.fight_sanjie(battle)
             self.assertEqual((balance(self.a), balance(self.b)),
                              (15,full+9) if stage==4 else (0,full))
 
         with qp.transaction() as db:
+            points=dict(db.execute('SELECT character_id,points FROM native_npc_quest_rewards WHERE task_id=?',
+                                   (task['id'],)))
+            self.assertEqual(points,{self.a.character['id']:5,self.b.character['id']:5,capped.character['id']:4})
             pending = db.execute('SELECT amount FROM native_npc_pending_items '
                                  'WHERE character_id=? AND reference_type=?',
                                  (qp.cid,RENDE_REWARD_REF)).fetchone()
@@ -390,14 +441,12 @@ class DailyContentTests(unittest.TestCase):
         for stage, npc in enumerate((4125,4126,4127,4128,4129),1):
             task = Quests(self.a).active('sanjie')
             self.assertEqual((task['branch'],task['ring'],task['npc']), (15,stage,npc))
-            self.position(self.b,task['scene'],task['x'],task['y'])
+            for game in self.games[1:]:self.position(game,task['scene'],task['x'],task['y'])
             self.assertEqual(self.open_npc(task['scene'],npc)[0], '任务： [武林盟主]')
             self.choose(npc,1)
             battle = self.a._wild_battle
             self.assertIs(battle,self.b._wild_battle)
-            for enemy in battle.enemies():
-                enemy.update(hp=1,hpmax=1,initiative=-10)
-            self.fight(battle)
+            self.fight_sanjie(battle)
             self.assertEqual((balance(self.a),balance(self.b)), (60,full+20) if stage==5 else (0,full))
             self.svc.drain(self.a)
             self.choose(npc,1)
@@ -436,6 +485,34 @@ class DailyContentTests(unittest.TestCase):
         self.assertIn(98,[mid(p) for p in self.call(self.a,1714,5500,45226,1,1)])
         self.assertEqual(balance(self.a),0)
         self.assertEqual(sum(i['amount'] for i in self.a.progression.snapshot()['items'] if i['type']==45226),1)
+
+    def test_sanjie_remaining_four_tiers_complete_and_award_all_three_players(self):
+        for choice,npcs,points in (
+            (2,(4113,4117,4118,4119,4120),4),
+            (4,(4133,4134,4135,4136,4137),5),
+            (5,(4146,4150,4155,4159),6),
+            (7,(6025,6026,6022,6023,6024),7),
+        ):
+            with self.subTest(choice=choice):
+                fixture=DailyContentTests()
+                fixture.setUp()
+                self.addCleanup(fixture.doCleanups)
+                fixture.accept_sanjie(choice)
+                for stage,npc in enumerate(npcs,1):
+                    task=Quests(fixture.a).active('sanjie')
+                    self.assertEqual((task['ring'],task['npc']),(stage,npc))
+                    for game in fixture.games[1:]:fixture.position(game,task['scene'],task['x'],task['y'])
+                    fixture.open_npc(task['scene'],npc)
+                    fixture.choose(npc,1)
+                    battle=fixture.a._wild_battle
+                    self.assertTrue(all(game._wild_battle is battle for game in fixture.games))
+                    fixture.fight_sanjie(battle)
+                with fixture.a.progression.transaction(write=False) as db:
+                    for game in fixture.games:
+                        actual=db.execute('SELECT sanjie FROM native_npc_quest_wallet WHERE character_id=?',
+                                          (game.character['id'],)).fetchone()
+                        self.assertEqual(actual[0],points)
+                self.assertTrue(all(Quests(game).active('sanjie') is None for game in fixture.games))
 
     def test_sanjie_exchange_uses_configured_offers_and_debits_once(self):
         from native946_daily_content import EXCHANGE, TOKEN_PAGE, TOKEN_TYPE, TOKEN_VIEW_ID
