@@ -98,6 +98,20 @@ MALL_DYE_TAB_PATCHES = {
     '351bcbf485e4d46b578d7ca8a4f2e4165b123e9a6b26fa65469ac26b98558b9c':
         '3eb2a6dec52a99ab8b6d7dbe9570db2708dcd420fc5be16234837d62d882a5b3',
 }
+BATTLE_INPUT_CLOCK_PATCHES = {
+    MALL_DYE_TAB_PATCHES['fbc298b35bbacc82383dc252132e37a1715d95de8cca3f887a78dfc646eb9188']:
+        'c0aa131f994a0b9ddfeeaa3b4c09f328d33a1eaf509ebdf525bea9ccf301cd22',
+    MALL_DYE_TAB_PATCHES['fe4677efdf303894a29e853e26fe1799842c7afcf1c9d65377b31f859f6f9bb7']:
+        '5e1411470a8475c7bcd3d4df60a5d49dee3711f4620039ffb2807ecc7c06e5a9',
+}
+SKILL6_PANEL_PATCHES = {
+    'c0aa131f994a0b9ddfeeaa3b4c09f328d33a1eaf509ebdf525bea9ccf301cd22':
+        '851b6247a2d247d2ce3d415da87751356594e389f2ece012bf66c3938f326691',
+    '5e1411470a8475c7bcd3d4df60a5d49dee3711f4620039ffb2807ecc7c06e5a9':
+        '6a3c4dd365e4b85784a9d1338e1bf28afcdaf7f6f70e9bbc108b50ac3770a971',
+    '3eb2a6dec52a99ab8b6d7dbe9570db2708dcd420fc5be16234837d62d882a5b3':
+        '3c5b011ca32acc60d056bb704d36b4b1279bb38ac51686e9dfa458178aea0181',
+}
 _MALL_PICKER_VARIANTS = tuple(AUTO_PICKER_PATCHES[base] for base in CLASSIFIED_MALL_SCRIPT_PATCHES.values())
 _MALL_MANUAL_VARIANTS = tuple(MANUAL_INPUT_PATCHES[base] for base in _MALL_PICKER_VARIANTS)
 _MALL_AUTO_REGISTER_VARIANTS = tuple(AUTO_LIFECYCLE_REGISTER_PATCHES[base] for base in _MALL_MANUAL_VARIANTS)
@@ -110,7 +124,8 @@ MALL_SCRIPT_VARIANTS = frozenset((*CLASSIFIED_MALL_SCRIPT_PATCHES.values(), *_MA
                                  *_MALL_MANUAL_VARIANTS, *_MALL_AUTO_REGISTER_VARIANTS,
                                  *_MALL_RETENTION_VARIANTS, *_MALL_REVEAL_VARIANTS, *_MALL_LAYER_VARIANTS,
                                  *_MALL_FOCUS_VARIANTS, *_MALL_LOGIN_VARIANTS,
-                                 *(MALL_DYE_TAB_PATCHES[base] for base in _MALL_LOGIN_VARIANTS)))
+                                 *(MALL_DYE_TAB_PATCHES[base] for base in _MALL_LOGIN_VARIANTS),
+                                 *BATTLE_INPUT_CLOCK_PATCHES.values(), *SKILL6_PANEL_PATCHES.values()))
 CLASSIFIED_MALL_CONFIG_PATCHES = {
     'eb5fc4235e8c27cefdf18e084c2ae211b2f9251471b9af9491cc77e3e5342fcb':
         '80b279e4804133a410d851e1f6be1f3dcd21e75d558c98e53e3426861ca2b315',
@@ -131,4 +146,5 @@ VERIFIED_SCRIPT_PATCHES = frozenset((COLOR_PATCHED_SHA256, DEFENCE_PATCHED_SHA25
                                      *AUTO_LIFECYCLE_REGISTER_PATCHES.values(), *AUTO_PANEL_RETENTION_PATCHES.values(),
                                      *GUARDIAN_REVEAL_PATCHES.values(), *GUARDIAN_LAYER_PATCHES.values(),
                                      *GUARDIAN_FOCUS_PATCHES.values(), *LOGIN_AD_MONITOR_PATCHES.values(),
-                                     *MALL_DYE_TAB_PATCHES.values()))
+                                     *MALL_DYE_TAB_PATCHES.values(), *BATTLE_INPUT_CLOCK_PATCHES.values(),
+                                     *SKILL6_PANEL_PATCHES.values()))
