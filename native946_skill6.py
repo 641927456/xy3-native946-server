@@ -1,9 +1,11 @@
 """Native 946 圣心秘法 panels and persistent training and washing."""
 
+import json
+from pathlib import Path
 from secrets import randbelow
 
 from native946_codec import packet, text_notice
-from native946_role_systems import day, give, save, state, take
+from native946_role_systems import day, give, pay, save, state, take
 
 
 WIRE_VERSION = 2
@@ -17,7 +19,7 @@ TRAIN_QI = 100
 TRAIN_EXP = 100
 MANUAL_EXP = 100
 REQUESTS = set(range(1874, 1883)) | {2817}
-WRITES = {1874, 1875, 1877, 1878, 1880, 2817}
+WRITES = {1874, 1875, 1877, 1878, 1880, 1882, 2817}
 ARGUMENTS = {1874: 0, 1875: 1, 1876: 1, 1877: 2, 1878: 3, 1879: 0,
              1880: 2, 1881: 1, 1882: 2, 2817: 1}
 
@@ -35,6 +37,14 @@ EXTRA_FENG_STAGE = 2
 SECOND_PASSIVE_STAGE = 5
 PASSIVE_START = {1:6051, 2:6056, 3:6061}
 PASSIVE_IDS = frozenset(range(6051,6066))
+PASSIVE_INACTIVE, PASSIVE_EQUIPPED = 1, 2
+# 946 configs.wdf/505d8e68 (items) and e26764c2 (shared wash result panel).
+PASSIVE_WASH_MATERIALS = (45674, 45675)
+KEEP_ORIGINAL_COST = 5000
+RETALIATION_LIMIT = 50000  # Classic 3.0.851, also in the 946 skill description.
+LOCAL_LINGLUO = json.loads(Path(__file__).with_name('native946_lingluo_rules.json').read_text('utf8'))
+MANUAL_COSTS = {MANUAL: MANUAL_EXP, **{item: LOCAL_LINGLUO['materials'][str(item)]['dantian']
+                                      for item in PASSIVE_WASH_MATERIALS}}
 
 
 def school_skills(school):
@@ -47,7 +57,8 @@ def school_skills(school):
 
 
 def saved(db, cid):
-    return state(db, cid, 'skill6', dict(skills={}, pending={}, train_day='', train_count=0))
+    return state(db, cid, 'skill6', dict(skills={}, pending={}, train_day='', train_count=0,
+                                        passive_selections={}, passive_washes={}))
 
 
 def combat_bonuses(db, cid):
@@ -82,24 +93,95 @@ def skill_row(skill, row, character=None):
                 desc=description(skill, actor), cost=cost_description(actor, profile(skill)))
 
 
-def passive_rows(character, active):
+def passive_capacity(character):
+    return 2 if character.get('jing_stage', 0) >= SECOND_PASSIVE_STAGE else 1
+
+
+def passive_identity(character):
+    return [character['race'], character['sex']]
+
+
+def passive_progress(character, data):
+    first = PASSIVE_START.get(character.get('race'))
+    if first is None or not character.get('sanctification'):
+        return None, 0, ()
+    active = data['skills']
+    highest = max((active[str(skill)]['level'] for skill in school_skills(character.get('school', 0))
+                   if str(skill) in active), default=0)
+    selection = data['passive_selections']
+    selected = selection.get('skills', ()) if selection.get('identity') == passive_identity(character) else ()
+    unlocked = range(first, first + max(0, min(5, highest - 2)))
+    equipped = tuple(skill for skill in selected if skill in unlocked)[:passive_capacity(character)]
+    return first, highest, equipped
+
+
+def wash_records(character, data):
+    identity = passive_identity(character)
+    saved_washes = data['passive_washes']
+    if saved_washes.get('identity') == identity:
+        return saved_washes
+    return dict(identity=identity, current={}, receipts={})
+
+
+def passive_values(skill, stored):
+    return {field['key']: stored.get(field['key'], field['max' if field.get('prefer_lower') else 'min'])
+            for field in LOCAL_LINGLUO['skills'][str(skill)]}
+
+
+def passive_description(skill, values):
+    fields = LOCAL_LINGLUO['skills'][str(skill)]
+    lines = ['#Y当前灵络属性#n']
+    for field in fields:
+        current = values[field['key']]
+        display = f'{current / 100:.2f}%' if field.get('unit') == 'bp' else f'{current:+d}'
+        best = field['min'] if field.get('prefer_lower') else field['max']
+        label = '最低消耗' if field.get('prefer_lower') else '最大值'
+        lines.append(f'{field["title"]} #G{display}#n' + (f' #Y{label}#n' if current == best else ''))
+    return '#r'.join(lines)
+
+
+def apply_passive_stats(db, cid, character):
+    from native946_role_battle import RESIST
+
+    values = {}
+    character['role_lingluo'] = values
+    if not character['sanctification']:
+        return
+    data = saved(db, cid)
+    _, _, equipped = passive_progress(character, data)
+    records = wash_records(character, data)['current']
+    for skill in equipped:
+        values.update(passive_values(skill, records.get(str(skill), {})))
+    for attr in ('attack', 'initiative', 'hpmax', 'mpmax'):
+        if attr in values:
+            character[attr] = max(0 if attr == 'initiative' else 1, character[attr] + values[attr])
+    for kind in ('seal', 'disorder', 'faint', 'thunder'):
+        points = values.get(kind + '_resist', 0) + (values.get('human_resist', 0) if kind != 'thunder' else 0)
+        if points:
+            resist = RESIST[kind]
+            character['cultivation'][resist] = character['cultivation'].get(resist, 0) + points
+    for attr in ('hp', 'mp'):
+        character[attr] = min(character[attr], character[attr + 'max'])
+
+
+def current_passives(character, data):
     from native946_role_battle import DATA
 
-    first=PASSIVE_START.get(character.get('race'))
-    if first is None or not character.get('sanctification'):
+    first, highest, equipped = passive_progress(character, data)
+    if first is None:
         return []
-    highest=max((active[str(skill)]['level'] for skill in school_skills(character.get('school',0))
-                 if str(skill) in active),default=0)
-    catalog=DATA['passive_skill_catalog']
-    rows=[]
-    for offset in range(5):
-        sid=first+offset
-        unlocked=highest>=3+offset
-        detail='已达到研修等级。激活及洗髓待接通。' if unlocked else '最高主动圣心研修等级：'+str(highest)
-        desc=catalog[str(sid)]['desc']+'#n'
-        if sid==6057:
-            desc+='#r单次扣血上限#R50000#n点。'
-        rows.append(dict(skill_id=sid, skill_status=int(unlocked), cost='', desc=desc+'#r'+detail))
+    catalog = DATA['passive_skill_catalog']
+    records = wash_records(character, data)['current']
+    rows = []
+    for offset, skill in enumerate(range(first, first + 5)):
+        key = str(skill)
+        status = PASSIVE_EQUIPPED if skill in equipped else PASSIVE_INACTIVE if highest >= offset + 3 else 0
+        detail = (passive_description(skill, passive_values(skill, records.get(key, {})))
+                  if status else f'最高主动圣心研修等级：{highest}')
+        desc = catalog[key]['desc'] + '#n'
+        if skill == 6057:
+            desc += f'#r单次扣血上限#R{RETALIATION_LIMIT}#n点。'
+        rows.append(dict(skill_id=skill, skill_status=status, cost='', desc=f'{desc}#r{detail}'))
     return rows
 
 
@@ -111,10 +193,10 @@ def list_packet(db, cid, character):
     more = [skill for skill in skills[1:] if str(skill) not in data['skills']]
     stage=character.get('jing_stage',0)
     extra_unlocked = bool(skills) and stage >= EXTRA_FENG_STAGE
-    passives=passive_rows(character,data['skills'])
+    passives = current_passives(character, data)
     return packet(686, [('array', 'feng_skill_info'), ('array', 'passive_skill_info'),
                         'number', 'number', ('array', 'number')],
-                  [active, passives, int(extra_unlocked), int(bool(passives) and stage>=SECOND_PASSIVE_STAGE), more])
+                  [active, passives, int(extra_unlocked), int(bool(passives) and passive_capacity(character) == 2), more])
 
 
 def training_detail(skill, row):
@@ -133,6 +215,98 @@ def wash_preview(skill, row, result):
     return packet(1872, ['number', 'number', ('array', 'skill6_lianhua_random')], [skill, 0, draws])
 
 
+def wash_panel(row, materials, tip):
+    return packet(1871, ['feng_skill_info', ('array', 'number'), 'string'], [row, materials, tip])
+
+
+def close_wash_panel():
+    return packet(1869, [], [])
+
+
+def passive_wash_result(skill, previous, current):
+    draws = [dict(title=field['title'], min=field['min'], max=field['max'],
+                  base=previous[field['key']], value=current[field['key']],
+                  value_type=1 if field.get('unit') == 'bp' else 2)
+             for field in LOCAL_LINGLUO['skills'][str(skill)]]
+    return packet(1872, ['number', 'number', ('array', 'skill6_lianhua_random')], [skill, 0, draws])
+
+
+def passive_wash_panel(row):
+    skill = row['skill_id']
+    terms = f'洗髓每次使用一本。洗髓心经同范围择优。保留原效果需{KEEP_ORIGINAL_COST}两。'
+    ranges = []
+    for field in LOCAL_LINGLUO['skills'][str(skill)]:
+        low, high = field['min'], field['max']
+        numbers = f'{low / 100:.2f}% 至 {high / 100:.2f}%' if field.get('unit') == 'bp' else f'{low} 至 {high}'
+        ranges.append(f'{field["title"]} {numbers}')
+    desc = f'{row["desc"]}#r{terms}#r#Y洗髓范围#n#r' + '#r'.join(ranges)
+    info = dict(skill_id=skill, skill_exp=0, skill_level=0, desc=desc, cost='')
+    return wash_panel(info, PASSIVE_WASH_MATERIALS, terms)
+
+
+def passive_action(db, cid, character, mid, args):
+    data = saved(db, cid)
+    rows = current_passives(character, data)
+    skill = args[0]
+    key = str(skill)
+    row = next((row for row in rows if row['skill_id'] == skill and row['skill_status']), None)
+    if row is None:
+        raise ValueError('该灵络秘法尚未解封或不属于当前种族。')
+    if mid == 1881:
+        show = passive_wash_panel(row)
+        records = wash_records(character, data)
+        if key in records['receipts']:
+            return show, passive_wash_result(skill, passive_values(skill, records['receipts'][key]),
+                                             passive_values(skill, records['current'][key]))
+        return show
+    if mid == 1882:
+        requested = args[1]
+        if requested not in (PASSIVE_INACTIVE, PASSIVE_EQUIPPED):
+            raise ValueError('无效的灵络秘法激活状态。')
+        show = packet(1873, ['number', 'byte'], [skill, requested])
+        if requested == row['skill_status']:
+            return show
+        equipped = [record['skill_id'] for record in rows if record['skill_status'] == PASSIVE_EQUIPPED]
+        if requested == PASSIVE_EQUIPPED:
+            if len(equipped) >= passive_capacity(character):
+                raise ValueError('灵络秘法激活槽已满，请先取消一条。')
+            equipped.append(skill)
+        else:
+            equipped.remove(skill)
+        data['passive_selections'] = dict(identity=passive_identity(character), skills=equipped)
+    else:
+        records = wash_records(character, data)
+        current, receipts = records['current'], records['receipts']
+        if mid == 1880:
+            book = args[1]
+            material = LOCAL_LINGLUO['materials'].get(str(book))
+            if material is None:
+                raise ValueError('灵络秘法洗髓需要洗髓心法或洗髓心经。')
+            take(db, cid, book, material['amount'])
+            before = current.get(key, {})
+            result = {}
+            for field in LOCAL_LINGLUO['skills'][key]:
+                low, high = field['min'], field['max']
+                best = min if field.get('prefer_lower') else max
+                result[field['key']] = best(low + randbelow(high - low + 1) for _ in range(material['draws']))
+            receipts[key] = before
+            current[key] = result
+            show = passive_wash_result(skill, passive_values(skill, before), result)
+        else:
+            if args[1] != 0 or key not in receipts:
+                raise ValueError('没有可以保留原效果的洗髓记录。')
+            pay(db, cid, cash=KEEP_ORIGINAL_COST)
+            current[key] = receipts.pop(key)
+            show = close_wash_panel()
+        data['passive_washes'] = records
+    save(db, cid, 'skill6', data)
+    if mid in (1880, 1877):
+        updated = next(row for row in current_passives(character, data) if row['skill_id'] == skill)
+        panel = passive_wash_panel(updated)
+        return (panel, show) if mid == 1880 else (show, panel)
+    return show
+
+
 def receive(game, mid, reader):
     from native946_role_battle import profile
     from native946_role_growth import talents
@@ -148,8 +322,16 @@ def receive(game, mid, reader):
         character = p._snapshot(db)
         if not character['sanctification']:
             raise ValueError('人物封圣后方可修习圣心秘法。')
-        if mid == 1882 or (mid in (1880,1881,1877) and args[0] in PASSIVE_IDS):
-            raise ValueError('灵络秘法激活与洗髓暂未开放。')
+        if mid == 1882 or (mid in (1880, 1881, 1877) and args[0] in PASSIVE_IDS):
+            result = passive_action(db, p.cid, character, mid, args)
+            if mid == 1881:
+                return result
+            if any(f['key'] in ('hpmax', 'mpmax') for f in LOCAL_LINGLUO['skills'][str(args[0])]):
+                after = p._snapshot(db)
+                db.execute('UPDATE progression SET hp=min(hp,?),mp=min(mp,?) WHERE character_id=?',
+                           (after['hpmax'], after['mpmax'], p.cid))
+            outbound = result if isinstance(result, tuple) else (result,)
+            return game.defer_packets(lambda: (*p.sync(), *outbound), fallback=outbound)
         school = character['school']
         options = school_skills(school)
         if not options:
@@ -164,9 +346,9 @@ def receive(game, mid, reader):
             show = packet(1867, [('array', 'feng_skill_info_detail')], [rows])
         elif mid == 1879:
             if not any(row['level'] >= 3 for row in rows):
-                raise ValueError('任意圣心秘法达到3级后可撰写易筋心法。')
+                raise ValueError('任意圣心秘法达到3级后可撰写洗髓物品。')
             show = packet(1870, [('array', 'number'), ('array', 'number'), ('array', 'feng_skill_info_detail')],
-                          [[MANUAL], [MANUAL_EXP], rows])
+                          [list(MANUAL_COSTS), list(MANUAL_COSTS.values()), rows])
         else:
             skill = args[0]
             key = str(skill)
@@ -203,13 +385,14 @@ def receive(game, mid, reader):
                                    max(0, DAILY_TRAIN - count) if row['level'] < MAX_LEVEL else 0])
                 elif mid == 1878:
                     item, count = args[1:]
-                    if item != MANUAL or not 1 <= count <= 99 or row['level'] < 3 or row['exp'] < count * MANUAL_EXP:
-                        raise ValueError('撰写易筋心法需要秘法达到3级且有足够的丹田进度。')
-                    give(db, p, MANUAL, count)
-                    row['exp'] -= count * MANUAL_EXP
+                    unit_cost = MANUAL_COSTS.get(item)
+                    if unit_cost is None or not 1 <= count <= 99 or row['level'] < 3 or row['exp'] < count * unit_cost:
+                        raise ValueError('撰写洗髓物品需要秘法达到3级且有足够的丹田进度。')
+                    give(db, p, item, count)
+                    row['exp'] -= count * unit_cost
                 elif mid == 1881:
-                    show = packet(1871, ['feng_skill_info', ('array', 'number'), 'string'],
-                                  [skill_row(skill, row, character), [MANUAL], '放入易筋心法进行洗髓，可保留本次结果或重新洗髓。'])
+                    show = wash_panel(skill_row(skill, row, character), [MANUAL],
+                                      '放入易筋心法进行洗髓，可保留本次结果或重新洗髓。')
                     if key in data['pending']:
                         show = (show, wash_preview(skill, row, data['pending'][key]))
                 elif mid == 1880:
@@ -229,7 +412,7 @@ def receive(game, mid, reader):
                     result = data['pending'].pop(key)
                     if args[1] == 0:
                         row['wash'] = result
-                    show = packet(1869, [], [])
+                    show = close_wash_panel()
         if mid in WRITES and mid != 1874:
             save(db, p.cid, 'skill6', data)
             refresh = True
@@ -237,7 +420,7 @@ def receive(game, mid, reader):
     def reply():
         updates = p.sync() if refresh else ()
         if mid == 1878:
-            return (*updates, text_notice('已撰写易筋心法。'))
+            return (*updates, text_notice('已撰写洗髓物品。'))
         if isinstance(show, tuple):
             return (*updates, *show)
         return (*updates, show) if show is not None else updates

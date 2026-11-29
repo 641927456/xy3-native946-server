@@ -495,6 +495,8 @@ class Progression:
                 else:row['cultivation'][key]=row['cultivation'].get(key,0)+value
         row['mpmax']+=row['mpmax']*role_additions.get('RoleMpPercent',0)//1000
         row['initiative']+=row['initiative']*role_additions.get('RoleSpeedPercent',0)//1000
+        from native946_skill6 import apply_passive_stats
+        apply_passive_stats(db, self.cid, row)
         row['_hero_resistance_records'] = hero_resist_records(db, self.cid, row)
         row['_glyph_deadline']=db.execute('SELECT min(expires) FROM native_temporary_glyphs WHERE character_id=? AND expires>?',(self.cid,int(time()))).fetchone()[0] or 0
         from native946_role_systems import state as role_state

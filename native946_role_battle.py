@@ -297,7 +297,17 @@ def mana_cost(actor, meta):
     wash = actor.get('role_feng', {}).get(meta.get('cast_id'), {}).get('mana', 0)
     focus = level(actor, 7033)
     reduction = min(800, (200 if focus >= 10 else focus * 10) + wash)
-    return max(0, base_mana_cost(actor, meta) * (1000 - reduction) // 1000)
+    cost = max(0, base_mana_cost(actor, meta) * (1000 - reduction) // 1000)
+    return lingluo_feng_scale(actor, meta.get('cast_id'), cost, 'feng_mana')
+
+
+def lingluo_feng_scale(actor, skill, amount, field):
+    bonus = actor.get('role_lingluo', {}).get(field, 0)
+    if bonus:
+        from native946_skill6 import SCHOOL_FENG_SKILLS
+        if skill in SCHOOL_FENG_SKILLS:
+            return amount * (10000 + bonus) // 10000
+    return amount
 
 def cost_description(actor,meta):
     costs=[]
@@ -349,6 +359,7 @@ def gushu_damage(actor, target, skill, *, pvp=False):
     talent_bonus = (150 if pvp else 300) if rank >= 10 else rank * 10
     base = max(1, base - resistance) * (1000 + value(actor, 'AddGushu') + talent_bonus) // 1000
     base = base * (1000 + actor.get('role_feng', {}).get(skill, {}).get('power', 0)) // 1000
+    base = lingluo_feng_scale(actor, skill, base, 'feng_damage')
     base = base * (1000 + value(actor, 'XQAddHurtHpP')) // 1000
     # Preserve the local physical base. The 947 tooltips and 3.0.853
     # examples support independently rounding its 70:100 damage split.
@@ -493,6 +504,7 @@ class Runtime:
         self._presentation_count = 0
         self._guardian_spell_damage = {}
         self._guardian_reactions = []
+        self._lingluo_deaths = []
         self._pending_anger = {}
         self.protectors = {}
         self.defending = set()
@@ -608,6 +620,7 @@ class Runtime:
         self.out.extend(nums(2158,fid,8,anger) for fid,anger in self._pending_anger.items())
         self._pending_anger.clear()
         self.guardian_deaths()
+        self.lingluo_deaths()
         for reflector,target,amount in self.__dict__.pop('_legacy_reflections',()):
             if target['hp']<=0 or target.get('removed'):continue
             self.group(reflector,[target],224)
@@ -720,6 +733,7 @@ class Runtime:
         previous_mp=t['mp']
         t['hp']=min(t.get('hp_limit',t['hpmax']),max(1,hp));t['mp']=min(t['mpmax'],max(t['mp'],mp))
         t.pop('role_tomb',None)
+        t.pop('role_lingluo_fallen', None)
         from native946_zhuziguo_bell import revived
         revived(self.state,t)
         self.__dict__.get('_presentation_deaths',{}).pop(t['id'],None)
@@ -785,6 +799,11 @@ class Runtime:
         else:self.out.append(death)
         from native946_zhuziguo_bell import defeated
         self.out.extend(defeated(self.state,t))
+        lingluo = t.get('role_lingluo', {})
+        if (t['kind'] == 'hero' and not t.get('role_lingluo_fallen')
+                and (lingluo.get('revive_chance') or lingluo.get('retaliate_chance'))):
+            t['role_lingluo_fallen'] = True
+            self._lingluo_deaths.append((a, t))
         if a.get('_role_kill_round')!=self.round:
             a['_role_kill_round']=self.round
             stacks=a['role_stacks'].get('7141',0)
@@ -806,6 +825,31 @@ class Runtime:
                 self.attack(a,targets[self.rng.randrange(len(targets))])
         on_down=getattr(battle,'on_fighter_down',None)
         if on_down is not None:on_down(self,a,t)
+
+    def lingluo_deaths(self):
+        from native946_skill6 import RETALIATION_LIMIT
+
+        pending, self._lingluo_deaths = self._lingluo_deaths, []
+        for attacker, hero in pending:
+            if hero['hp'] > 0 or hero.get('removed'):
+                continue
+            effects = hero['role_lingluo']
+            retaliation = effects.get('retaliate_chance', 0)
+            if (retaliation and attacker['camp'] != hero['camp'] and attacker['hp'] > 0
+                    and not attacker.get('removed') and self.rng.randrange(10000) < retaliation):
+                damage = min(RETALIATION_LIMIT, attacker['hp'] * effects['retaliate_damage'] // 10000)
+                if damage:
+                    self.group(hero, [attacker], 6057)
+                    self.apply_damage(hero, attacker, damage, 'reflection', 0, active=False)
+                    self.end()
+            chance = effects.get('revive_chance', 0)
+            if chance and self.rng.randrange(10000) < chance:
+                recovery = effects['revive_recovery']
+                mp = hero['mp']
+                if hero['controls'].get('no_mana', 0) < self.round:
+                    mp += hero['mpmax'] * recovery // 10000
+                if self.revive(hero, hero, hero['hpmax'] * recovery // 10000, mp):
+                    self.requeue_revived(hero)
 
     def flash_guardian(self,victim):
         from native946_guardian_magic import skills_packet
@@ -1092,6 +1136,8 @@ class Runtime:
         if chance_cap is not None:cap=min(cap,chance_cap)
         chance=max(0,min(cap,chance))
         if kind in ('disorder','seal','faint'):chance=chance*max(0,1000-value(t,'RoleLineupControlResist'))//1000
+        if kind == 'jin_gu':
+            chance = chance * (10000 - t.get('role_lingluo', {}).get('anti_jingu', 0)) // 10000
         if self.rng.randrange(1000)>=chance:self.out.append(nums(2144,t['id']));return False
         t['controls'][kind]=max(t['controls'].get(kind,0),self.round+duration-1)
         info=dict(source=a['id'],escape_reduce=level(a,7112)*10)
@@ -1202,6 +1248,11 @@ class Runtime:
                 a.pop('role_liuli_lamp')
                 lamp = None
             if a['hp']<=0 or a.get('removed'):continue
+            lingluo = a.get('role_lingluo', {})
+            for control in ('seal', 'disorder', 'faint'):
+                chance = lingluo.get('break_' + control, 0)
+                if chance and control in a['controls'] and self.rng.randrange(10000) < chance:
+                    self.cleanse(a, a, (control,))
             if lamp and lamp['start'] <= self.round:
                 self.restore_wrath(a, lamp['wrath'])
                 self.bars(a)
@@ -1337,6 +1388,7 @@ class Runtime:
         if family=='pierce':base+=a.get('role_pierce_flat',0)
         if sid==36:base+=a.get('role_wuli_flat',0)
         base=base*(1000+a.get('role_feng',{}).get(sid,{}).get('power',0))//1000
+        base=lingluo_feng_scale(a,sid,base,'feng_damage')
         return max(1,base*(1000+value(a,'XQAddHurtHpP'))//1000*max(0,1000-value(t,'XQSubHurtHpP'))//1000)
     def sanjie_attached_spell(self, attacker, target):
         if (attacker['kind'] != 'hero' or attacker['hp'] <= 0 or target['hp'] <= 0
@@ -2083,6 +2135,7 @@ def play_round(runtime,orders,db,*,battle=None):
         if a.get('kind')=='pet' and result and not result['miss']:runtime.pet_passives(a,target)
     runtime.end_round()
     runtime.guardian_deaths()
+    runtime.lingluo_deaths()
     for a in runtime.fighters.values():a['role_round']=runtime.round+1
     return local
 

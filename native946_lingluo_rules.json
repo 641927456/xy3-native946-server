@@ -1,0 +1,60 @@
+{
+  "source": "本服规则。触发率和属性区间参考2012年《大圣齐天》资料与原生效果字段。",
+  "materials": {
+    "45674": {"amount": 1, "dantian": 100, "draws": 1},
+    "45675": {"amount": 1, "dantian": 200, "draws": 2}
+  },
+  "skills": {
+    "6051": [
+      {"key": "anti_jingu", "title": "抵抗金箍", "unit": "bp", "min": 625, "max": 2500}
+    ],
+    "6052": [
+      {"key": "break_seal", "title": "每回合解除封印", "unit": "bp", "min": 500, "max": 2000}
+    ],
+    "6053": [
+      {"key": "break_disorder", "title": "每回合解除混乱", "unit": "bp", "min": 500, "max": 2000}
+    ],
+    "6054": [
+      {"key": "break_faint", "title": "每回合解除昏睡", "unit": "bp", "min": 750, "max": 3000}
+    ],
+    "6055": [
+      {"key": "attack", "title": "攻击力", "min": -80, "max": -20},
+      {"key": "hpmax", "title": "气血上限", "min": 750, "max": 3000}
+    ],
+    "6056": [
+      {"key": "revive_chance", "title": "死亡时复活概率", "unit": "bp", "min": 500, "max": 2000},
+      {"key": "revive_recovery", "title": "气血与法力恢复", "unit": "bp", "min": 1500, "max": 6000}
+    ],
+    "6057": [
+      {"key": "retaliate_chance", "title": "被击倒时触发概率", "unit": "bp", "min": 750, "max": 3000},
+      {"key": "retaliate_damage", "title": "扣除击倒者当前气血", "unit": "bp", "min": 1750, "max": 7000}
+    ],
+    "6058": [
+      {"key": "human_resist", "title": "抗封印、混乱、昏睡", "min": 8, "max": 30}
+    ],
+    "6059": [
+      {"key": "thunder_resist", "title": "抗雷", "min": 375, "max": 1500}
+    ],
+    "6060": [
+      {"key": "hpmax", "title": "气血上限", "min": -320, "max": -80},
+      {"key": "initiative", "title": "速度", "min": 30, "max": 120}
+    ],
+    "6061": [
+      {"key": "seal_resist", "title": "抗封印", "min": 20, "max": 80}
+    ],
+    "6062": [
+      {"key": "disorder_resist", "title": "抗混乱", "min": 20, "max": 80}
+    ],
+    "6063": [
+      {"key": "faint_resist", "title": "抗昏睡", "min": 20, "max": 80}
+    ],
+    "6064": [
+      {"key": "feng_mana", "title": "额外法力消耗", "unit": "bp", "min": 750, "max": 3000, "prefer_lower": true},
+      {"key": "feng_damage", "title": "圣心秘法伤害", "unit": "bp", "min": 375, "max": 1500}
+    ],
+    "6065": [
+      {"key": "mpmax", "title": "法力上限", "min": -400, "max": -70},
+      {"key": "initiative", "title": "速度", "min": 25, "max": 100}
+    ]
+  }
+}
