@@ -434,10 +434,11 @@ class NativeGameplay(BattleActions):
         from native946_world import world
         from native946_fishing import Fishing
         from native946_dungeon_routes import stage_guide
+        from native946_liangyi import scene_guide as liangyi_guide
         from native946_player_market import scene_packets as market_scene
         trainer=self.trainer_packet()
         return (*((trainer,) if trainer is not None else ()),*self.sync_world_npcs(force=True),
-                *stage_guide(self),
+                *stage_guide(self), *liangyi_guide(self),
                 world().portal_packet(self.character['map_id']),
                 *(self.party_service.scene_players(self) if hasattr(self,'party_service') else ()),
                 *Fishing(self).scene_fishers(),*market_scene(self,force=True))
@@ -494,6 +495,8 @@ class NativeGameplay(BattleActions):
         dungeon=DungeonRoute(self)
         stage=dungeon.look(nid)
         if stage is not None:return stage
+        from native946_liangyi import STAGE_NPC as LIANGYI_STAGE, Liangyi
+        if (c['map_id'], nid) == LIANGYI_STAGE:return Liangyi(self).stage_menu()
         quests=Quests(self)
         if include_school_visit:
             visit=quests.visit_menu(nid)
@@ -1055,6 +1058,7 @@ class NativeGameplay(BattleActions):
         if not self.dialog_open or not 1<=choice<=len(actions):return False
         action=actions[choice-1]
         return isinstance(action,dict) and (action.get('kind') in ('bank','pawnshop','medicine','merchant','shengzhu','task_rules','story','activity','close_dialogue','shangyu_exchange','laoqiu') or
+                    (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit')) or
                     (action.get('kind')=='cosmetic' and action['op'] in ('specmall','shop_catalog','shop_catalog_detail','shop_npcs','classified_mall')) or
                     (action.get('kind')=='storage' and action['op']=='open') or
                     (action.get('kind')=='workshop' and action['op'] not in ('join','study','advance','forge_confirm')) or
@@ -1166,6 +1170,8 @@ class NativeGameplay(BattleActions):
         writes.update(GUILD_TEXT_WRITES)
         from native946_dungeons import PUZZLE_REQUEST
         writes.add(PUZZLE_REQUEST)
+        from native946_liangyi import WRITES as LIANGYI_WRITES
+        writes.update(LIANGYI_WRITES)
         memory_only=mid==3819 or mid==1643 and getattr(self.characters,'position_writer',None) is not None
         if self.npc_menu_memory_input(mid,reader):memory_only=True
         if mid in (742,1985,1986,2757) and self.progression._cache_enabled:
@@ -1211,7 +1217,7 @@ class NativeGameplay(BattleActions):
             return (*(essential if isinstance(essential,tuple) else (essential,) if essential else ()),
                     text_notice('操作已保存，附加面板暂时繁忙，可稍后重新打开。'))
         except StorageBusy as error:
-            if not committed and not _storage_retry and (mid in (LAOQIU_CLAIM,SEND_FIREWORK,SHANGYU_BUY,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in FLAG_WRITES or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS):
+            if not committed and not _storage_retry and (mid in (LAOQIU_CLAIM,SEND_FIREWORK,SHANGYU_BUY,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in FLAG_WRITES or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS or mid in LIANGYI_WRITES):
                 from native946_runtime import METRICS
                 from native946_login import MessageReader
                 METRICS.increment('native_storage_retries');sleep(.004)
@@ -1299,6 +1305,8 @@ class NativeGameplay(BattleActions):
         if mid in GUILD_WAR_REQUESTS:return guild_war_receive(self,mid,reader)
         from native946_dungeons import PUZZLE_REQUEST, receive_puzzle
         if mid == PUZZLE_REQUEST:return receive_puzzle(self,reader)
+        from native946_liangyi import REQUESTS as LIANGYI_REQUESTS, Liangyi
+        if mid in LIANGYI_REQUESTS:return Liangyi(self).receive(mid,reader)
         from native946_innate_training import InnateTraining, REQUESTS as INNATE_TRAINING_REQUESTS
         if mid in INNATE_TRAINING_REQUESTS:return InnateTraining(self).receive(mid,reader)
         from native946_mount_stunts import MountStunts, REQUESTS as MOUNT_STUNT_REQUESTS
