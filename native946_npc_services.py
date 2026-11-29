@@ -111,6 +111,10 @@ class NpcServices:
 
     def menu(self,npc):
         from native946_wilderness import ARENA_PRACTICE_NPC
+        from native946_liangyi import NPC as LIANGYI_NPC, Liangyi
+
+        if (npc['scene_id'], npc['npc_id']) == LIANGYI_NPC:
+            return Liangyi(self.g).menu(self)
 
         if (npc['scene_id'], npc['npc_id']) == ARENA_PRACTICE_NPC:
             return self._menu(npc['npc_id'], '该NPC为伤害测试',
@@ -270,6 +274,9 @@ class NpcServices:
         return self.g.menu(text,[label for label,value in choices],nid,speaker=speaker)
 
     def execute(self,nid,action):
+        from native946_liangyi import ACTION as LIANGYI_ACTION, Liangyi
+        if action['kind'] == LIANGYI_ACTION:
+            return Liangyi(self.g).execute_dialogue(nid, action)
         from native946_ordinary_gems import ACTION as ORDINARY_GEM_ACTION, execute as ordinary_gem_execute
         if action['kind'] == ORDINARY_GEM_ACTION:
             return ordinary_gem_execute(self, nid, action)

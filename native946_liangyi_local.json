@@ -1,0 +1,38 @@
+{
+  "source": "本机规则。怪物参数、侍从模型、助战普攻及属性为本机配置；阵容与普通胜利发奖金额按 724 实录。",
+  "enemies": [
+    {
+      "name": "丹元童子",
+      "type": 2368,
+      "guardian_type": 0,
+      "combat_stats": {"hpmax": 120, "mpmax": 50, "attack": 13, "defense": 5, "initiative": 5}
+    },
+    {
+      "name": "玉清道人",
+      "type": 4345,
+      "guardian_type": 0,
+      "combat_stats": {"hpmax": 205, "mpmax": 100, "attack": 19, "defense": 8, "initiative": 7}
+    },
+    {
+      "name": "巽风侍童",
+      "type": 2368,
+      "guardian_type": 0,
+      "combat_stats": {"hpmax": 120, "mpmax": 50, "attack": 13, "defense": 5, "initiative": 4}
+    }
+  ],
+  "companion_stats": {"hpmax": 170, "mpmax": 50, "attack": 36, "defense": 5, "initiative": 6},
+  "companions": {
+    "1": {"name": "情殇客", "type": 111},
+    "2": {"name": "素裘狐", "type": 201},
+    "3": {"name": "青竹仙", "type": 313},
+    "4": {"name": "玉弄弦", "type": 701},
+    "5": {"name": "陆仁秉", "type": 2472},
+    "6": {"name": "高占元", "type": 2078}
+  },
+  "victory": {"experience": 506400, "guardian_experience": 708296, "zhenqi": 200, "condensation_experience": 480},
+  "weekly_first_bonus": {
+    "source": "本服规则。首境入门关周首胜追加一场基础人物经验及两场基础凝气经验，强化单人修炼奖励。",
+    "experience": 506400,
+    "condensation_experience": 960
+  }
+}
