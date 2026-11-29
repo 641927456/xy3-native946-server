@@ -209,7 +209,7 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual([p for p in battle.entry(self.b) if mid(p) == 3458],
                          [nums(3458, hero_ids[0], incremented, 1000), initial[1]])
 
-    def test_round_anger_reaches_each_member_and_reentry_keeps_the_current_value(self):
+    def test_round_anger_reaches_each_member_and_keeps_a_fallen_hero_value_on_reentry(self):
         from native946_role_battle import nums
 
         battle = self.battle(pet=True)
@@ -235,12 +235,16 @@ class WildernessPartyTests(unittest.TestCase):
             self.call(game,2178,1)
             self.call(game,2182,1)
         self.assertEqual(battle.state['phase'],'drawing')
+        fallen = fighters[heroes[0]]
+        fallen['hp'] = 0
         for game in self.games:
             self.svc.drain(game)
         self.call(self.a,2184)
         self.call(self.a,2184)
         self.assertEqual(battle.state['round'],1)
+        self.assertEqual(fallen['role_anger'],4)
         second = self.call(self.b,2184)
+        self.assertEqual((fallen['hp'],fallen['role_anger']),(0,5))
         for replies in (self.svc.drain(self.a),second + self.svc.drain(self.b)):
             start_input = next(i for i,reply in enumerate(replies) if mid(reply)==2151)
             self.assertEqual([reply for reply in replies[:start_input] if mid(reply)==2158],
