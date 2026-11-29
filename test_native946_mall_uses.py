@@ -571,13 +571,18 @@ class MallUseTests(CosmeticTests):
         self.game.progression.move_item(medicine['id'],8,empty)
         self.assertEqual(next(i for i in self.rows() if i['id']==medicine['id'])['page'],8)
     def test_permanent_expansion_native_confirm_caps_and_replay(self):
+        from native946_codec import packet
+
         self.assertEqual(mid(self.send(4042,1,0,0)),98)
         for n in range(3):
             item=self.add(55655);self.assertEqual(mid(self.send(4041,1,n+1,0)),4040)
             self.send(4042,1,n+1,0);self.assertEqual(self.saved()['bag_item']['value'],n+1)
             self.assertEqual(mid(self.send(4042,1,n+1,0)),98)
         item=self.add(55655);before=self.rows();self.assertEqual(mid(self.send(4041,1,4,0)),98);self.assertEqual(before,self.rows())
-        self.send(4041,3,0,0);self.send(4042,3,0,0);self.assertEqual(self.game.summons.carry_limit(),7)
+        self.send(4041,3,0,0)
+        reply=self.send(4042,3,0,0)
+        self.assertEqual(self.game.summons.carry_limit(),6)
+        self.assertIn(packet(695,['number','number'],[85,6]),reply)
     def test_permanent_temp_bag_duplicate_is_not_consumed(self):
         item=self.add(55360);self.send(807,0,item['id']);self.assertEqual(self.saved()['bag_temp']['expires'],0)
         item=self.add(55359);before=self.rows();self.assertEqual(mid(self.send(807,0,item['id'])),98);self.assertEqual(before,self.rows())

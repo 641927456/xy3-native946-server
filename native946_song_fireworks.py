@@ -7,7 +7,6 @@ from time import time
 from native946_codec import packet, text_notice
 from native946_friends import BLOCKED, CUSTOM_GROUPS, NORMAL, Friends
 from native946_inventory_features import consume
-from native946_mall_bags import pages
 from native946_nice_ids import ZH_TIME
 from native946_progression import DATA
 from native946_world import INSTANCE_SCENES
@@ -66,6 +65,8 @@ def local_rules():
 
 
 def open_panel(game, item_id):
+    from native946_mall_bags import pages
+
     progression = game.progression
     with progression.transaction(write=False) as db:
         active_pages = pages(db, progression.cid)

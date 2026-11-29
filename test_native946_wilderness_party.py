@@ -943,7 +943,8 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual(self.a.summons.acquire(3197,'acquisition:test'),sid)
         gated=next(int(k) for k,r in DATA['species'].items() if r['take_grade_num']>1)
         with self.assertRaises(ValueError):self.a.summons.acquire(gated,'not-eligible')
-        for i in range(5):self.a.summons.acquire(3197,'extra:'+str(i))
+        for i in range(self.a.summons.carry_limit() - 1):
+            self.a.summons.acquire(3197, 'extra:' + str(i))
         with self.assertRaises(ValueError):self.a.summons.acquire(3197,'overflow')
         with self.assertRaises(ValueError):self.b.summons.get(sid)
 
