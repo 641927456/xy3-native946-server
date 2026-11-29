@@ -32,11 +32,14 @@ for _kind,_meta in GROUP_PRIZES.items():DATA['items'].setdefault(_kind,_meta)
 for _kind,_meta in GROUP_POLICY['prize_materials'].items():DATA['items'].setdefault(_kind,_meta)
 from native946_role_systems import REQUESTS as ROLE_REQUESTS,WRITES as ROLE_WRITES,ITEM_TYPES as ROLE_ITEMS,DATA as ROLE_DATA
 from native946_role_artifacts import BOX_RULES
-from native946_skill6 import ITEM as SKILL6_ITEM, MANUAL as SKILL6_MANUAL
+from native946_skill6 import ITEM as SKILL6_ITEM, MANUAL as SKILL6_MANUAL, PASSIVE_WASH_MATERIALS
 for _kind,_meta in ROLE_DATA['items'].items():DATA['items'].setdefault(_kind,_meta)
 for _kind,_meta in HERO_DATA['food_items'].items():DATA['items'].setdefault(_kind,_meta)
 DATA['items'].setdefault('45671',{k:v for k,v in HERO_DATA['switch_item'].items() if k!='type'})
 DATA['items'].setdefault(str(SKILL6_MANUAL),SKILL6_ITEM)
+_wash_items = json.loads(Path(__file__).with_name('native946_growth_battle_data.json').read_text('utf8'))['items']
+for _kind in map(str, PASSIVE_WASH_MATERIALS):
+    DATA['items'].setdefault(_kind, _wash_items[_kind])
 REQUESTS=set(range(3464,3471))|{3574,3575,3576,3587,3588,3589,3590,3592,3593,4317,4318,5201,5202,5205,5206}
 WRITES=(REQUESTS-{3465,3466,3467,3469})|HERO_WRITES|ROLE_WRITES
 REQUESTS=REQUESTS|HERO_REQUESTS|ROLE_REQUESTS

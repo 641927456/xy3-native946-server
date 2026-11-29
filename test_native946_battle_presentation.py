@@ -19,6 +19,63 @@ class BattlePresentationTests(unittest.TestCase):
         self.g.begin_battle();fighters=solo_fighters(self.g)
         return Runtime(fighters,{self.p.cid:self.g},1,Random(1),self.g.battle),fighters
 
+    def test_lingluo_uses_independent_death_rolls_caps_damage_and_revives(self):
+        effects = dict(retaliate_chance=3000, retaliate_damage=7000, revive_chance=2000, revive_recovery=6000)
+        for rolls, blocked, expected in (
+            ((2999, 1999), False, (50000, 600, 620)),
+            ((3000, 2000), False, (100000, 0, 20)),
+            ((2999, 1999), True, (50000, 0, 20)),
+        ):
+            with self.subTest(rolls=rolls, blocked=blocked):
+                runtime, fighters = self.runtime()
+                hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
+                hero.update(hp=10, hpmax=1000, mp=20, mpmax=1000, role_lingluo=effects,
+                            no_revive_until=1 if blocked else 0)
+                enemy.update(hp=100000, hpmax=130000)
+                runtime.group(enemy, [hero], 10)
+                with patch.object(runtime.rng, 'randrange', side_effect=rolls) as rng:
+                    runtime.apply_damage(enemy, hero, 10, 'physical', 0)
+                    runtime.end()
+                    runtime.lingluo_deaths()
+                self.assertEqual([call.args for call in rng.call_args_list], [(10000,), (10000,)])
+                self.assertEqual((enemy['hp'], hero['hp'], hero['mp']), expected)
+                if expected[1]:
+                    self.assertLess(runtime.out.index(nums(2142, hero['id'], 2)),
+                                    runtime.out.index(nums(2145, hero['id'])))
+                self.g.battle = None
+
+    def test_lingluo_retaliates_against_current_hp_and_skips_unselected_effects(self):
+        runtime, fighters = self.runtime()
+        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
+        hero.update(hp=10, role_lingluo=dict(retaliate_chance=750, retaliate_damage=1750))
+        enemy.update(hp=20000, hpmax=100000)
+        with patch.object(runtime.rng, 'randrange', return_value=749) as rng:
+            runtime.apply_damage(enemy, hero, 10, 'physical', 0)
+            runtime.end()
+        rng.assert_called_once_with(10000)
+        self.assertEqual((hero['hp'], enemy['hp']), (0, 16500))
+        self.assertNotIn(nums(2145, hero['id']), runtime.out)
+
+    def test_lingluo_cleanses_once_per_round_and_only_scales_feng_spells(self):
+        runtime, fighters = self.runtime()
+        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
+        hero['controls'].update(seal=2, disorder=2)
+        hero['role_lingluo'] = {'break_seal': 500}
+        with patch.object(runtime.rng, 'randrange', return_value=499) as roll:
+            runtime.begin_round()
+            runtime.begin_round()
+        self.assertNotIn('seal', hero['controls'])
+        self.assertIn('disorder', hero['controls'])
+        roll.assert_called_once_with(10000)
+
+        feng, ordinary = profile(6016), profile(64)
+        original_feng = mana_cost(hero, feng), runtime.base_damage(hero, enemy, feng)
+        original_ordinary = mana_cost(hero, ordinary), runtime.base_damage(hero, enemy, ordinary)
+        hero['role_lingluo'] = {'feng_mana': 3000, 'feng_damage': 1500}
+        self.assertEqual(mana_cost(hero, feng), original_feng[0] * 130 // 100)
+        self.assertEqual(runtime.base_damage(hero, enemy, feng), original_feng[1] * 115 // 100)
+        self.assertEqual((mana_cost(hero, ordinary), runtime.base_damage(hero, enemy, ordinary)), original_ordinary)
+
     def test_sanjie_attached_spell_uses_maximum_mana_and_follows_each_normal_hit(self):
         runtime, fighters = self.runtime()
         hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
