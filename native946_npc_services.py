@@ -111,7 +111,10 @@ class NpcServices:
 
     def menu(self,npc):
         from native946_wilderness import ARENA_PRACTICE_NPC
+        from native946_npc_teleport import NPC as TELEPORT_NPC, menu as teleport_menu
 
+        if (npc['scene_id'], npc['npc_id']) == TELEPORT_NPC:
+            return teleport_menu(self,npc)
         if (npc['scene_id'], npc['npc_id']) == ARENA_PRACTICE_NPC:
             return self._menu(npc['npc_id'], '该NPC为伤害测试',
                               [('测试伤害', dict(kind='arena_practice', op='start')),
@@ -271,6 +274,9 @@ class NpcServices:
 
     def execute(self,nid,action):
         from native946_ordinary_gems import ACTION as ORDINARY_GEM_ACTION, execute as ordinary_gem_execute
+        if action['kind']=='npc_teleport':
+            from native946_npc_teleport import execute as teleport_execute
+            return teleport_execute(self.g,nid,action)
         if action['kind'] == ORDINARY_GEM_ACTION:
             return ordinary_gem_execute(self, nid, action)
         if action['kind']=='laoqiu':

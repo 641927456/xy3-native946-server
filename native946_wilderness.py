@@ -165,8 +165,12 @@ class WildBattle:
     def enemies(self):return [f for f in self.state['fighters'].values() if f['kind']=='enemy' and f['hp']>0 and not f.get('removed')]
     def allies(self):return [f for f in self.state['fighters'].values() if f['camp']==4 and f['hp']>0 and not f.get('removed')]
     def required(self):
-        from native946_combat_control import can_select_order
-        return {f['id'] for f in self.allies() if f['kind'] in ('hero','pet') and can_select_order(f,self.state['round'])}
+        # Controlled units never act, so they must not hold the input phase.
+        from native946_combat_control import blocked, can_select_order
+        round_no=self.state['round']
+        return {f['id'] for f in self.allies()
+                if f['kind'] in ('hero','pet') and can_select_order(f,round_no)
+                and not blocked(f,round_no)}
 
     def action_count(self,fid):
         from native946_zhuziguo_bell import count

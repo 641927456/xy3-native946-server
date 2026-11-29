@@ -103,11 +103,15 @@ def reload_modules():
     reload(native946_campaign)
     import native946_archive_versions, native946_world, native946_timed_npcs, native946_npc_services
     import native946_dungeons, native946_dungeon_routes
+    import native946_sanjie_flow_rules, native946_npc_quests, native946_npc_teleport
 
     reload(native946_archive_versions)
     reload(native946_world)
     native946_world.world().warm()
     reload(native946_timed_npcs)
+    reload(native946_sanjie_flow_rules)
+    reload(native946_npc_quests)
+    reload(native946_npc_teleport)
     reload(native946_npc_services)
     reload(native946_dungeons)
     reload(native946_dungeon_routes)

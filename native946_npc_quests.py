@@ -13,6 +13,7 @@ from collections import deque
 REFERENCE_WIRE_VERSION=17
 
 from native946_codec import packet, screen_notice, text_notice
+from native946_role_battle import nums
 from native946_equipment import DATA
 from native946_map import load_map
 from native946_navigation import task_trace_title
@@ -42,12 +43,192 @@ SANJIE_DATA=json.loads(Path(__file__).with_name('native946_sanjie_data.json').re
 SANJIE_TIERS=dict(enumerate(SANJIE_DATA['tiers'], 10))
 SANJIE_OPPONENTS=SANJIE_DATA['opponents']
 SANJIE_KITS={12: 6901, 16: 6902}
+import native946_sanjie_flow_rules as _sanjie_flow_rules
+# The running hot-reload controller may not include the rules module; reload
+# it here so table data changes always travel with the quest module.
+from importlib import reload as _reload
+_reload(_sanjie_flow_rules)
+SANJIE_FIGHT_RULES = _sanjie_flow_rules.FIGHTS
+DAILY_TOKEN_CAPS = _sanjie_flow_rules.DAILY_TOKEN_CAPS
+SANJIE_TEAM_MIN = _sanjie_flow_rules.TEAM_MIN
+sanjie_unit = _sanjie_flow_rules.U
+daily_token_cap = _sanjie_flow_rules.daily_token_cap
+SANJIE_TIER_DROPS = _sanjie_flow_rules.TIER_DROPS
+
+# 本机单人测试开关：默认关闭（表格 02 要求组队≥3）。改同目录
+# native946_sanjie_solo.json 的 solo_allowed 即可，读文件即时生效，无需热更或重启。
+SOLO_CONFIG = Path(__file__).with_name('native946_sanjie_solo.json')
+
+
+def solo_allowed():
+    try:
+        return bool(json.loads(SOLO_CONFIG.read_text('utf8')).get('solo_allowed'))
+    except Exception:
+        return False
+
+
+# 表格里的装备名在本地物品表没有 type ID；先按「本机通用奖励池」补映射，
+# 掉落走已有 reference_type → 物品的链路，不新建物品。池与 activities.sanjie.pools[0] 一致。
+DROP_POOL_REFS = (2001, 2002, 2017, 2003, 2004, 2005, 2006, 2007, 2008,
+                  2009, 2010, 2011, 2012, 2013, 2014)
+SANJIE_TIER_DROP_REFS = {
+    name: tuple(DROP_POOL_REFS[(offset + index) % len(DROP_POOL_REFS)]
+                for index in range(len(items)))
+    for offset, (name, items) in enumerate(SANJIE_TIER_DROPS.items())
+}
+
+# 表格 03「施法/攻击方式」→ 本地原生技能 ID。怪物按每场配置轮流施法，
+# 不再只有普通物理攻击。
+SANJIE_SPELL_SKILLS = {
+    '仙法3': 53, '仙法5': 55, '火法3': 43, '火法5': 45,
+    '人法': 23, '睡法': 13, '混法': 23, '混法5': 25, '封印': 33,
+    '震慑3': 113, '震慑5': 115, '毒法': 5, '水系仙法': 55,
+    '加血': 6122, '物理': 6104, '黑风突刺': 6104, '混世魔王斩': 6104,
+}
+SANJIE_UNIT_SPELLS = {
+    '禁卫军': ('仙法3',), '士兵': ('仙法3',), '小鬼': ('仙法3',), '厉鬼': ('仙法3',),
+    '鬼打手': ('仙法3',), '刺客': ('仙法3',), '突厥散兵': ('仙法3',), '突厥法师': ('仙法5',),
+    '突厥随从': ('仙法3',), '大唐逃兵': ('仙法3',), '伍长': ('仙法3',), '叛军小兵': ('仙法3',),
+    '剑童': ('仙法3', '人法'), '剑奴': ('仙法3',), '弟子': ('仙法3', '人法'),
+    '幻影': ('仙法3', '人法'), '战场亡灵': ('仙法3',), '道童': ('仙法3', '人法'),
+    '小兵': ('仙法3', '人法', '加血'), '金甲妖': ('仙法3',), '金甲妖兵': ('仙法3',),
+    '业火妖兵': ('仙法3',), '烈焰妖兵': ('仙法3',), '兽王阵妖兵': ('仙法3',),
+    '坠星劫小妖': ('仙法3',), '掩月劫小妖': ('仙法3',), '落日劫小妖': ('仙法3',),
+    '枯木阵妖木': ('仙法3',), '弱水鬼卒': ('仙法3',), '小妖': ('仙法3',),
+    '护阵小妖': ('仙法3',), '待机妖': ('仙法3',),
+    '赌鬼': ('震慑3',), '酒鬼': ('毒法',),
+    '李天佑': ('加血',), '周蒙': ('人法',), '曹错': ('物理',),
+    '曾无名': ('仙法5', '睡法'), '曾无名的分身': ('仙法5', '睡法'),
+    '钱无惧': ('震慑3',), '贺无心': ('仙法3',), '李二': ('物理',),
+    '王麻子': ('仙法3',), '何老实': ('仙法3',),
+    '赵铁汉': ('仙法3', '黑风突刺', '加血'), '屠吐克': ('睡法', '仙法3'),
+    '骨铎路': ('混法5', '仙法3'), '阿提娜': ('睡法',), '阿提娜的分身': ('睡法',),
+    '花查花差': ('震慑5', '仙法5', '混法5'), '邹韦': ('睡法',),
+    '伍长': ('仙法3',), '涂泗': ('仙法3',), '文启': ('仙法3',),
+    '郭兆': ('加血',), '周威': ('震慑5',), '李方': ('仙法3',),
+    '松明道人': ('仙法3',), '慕容红莲': ('毒法', '睡法'),
+    '洞渊蛟': ('仙法3',), '龟丞相': ('仙法3',), '玄武': ('仙法3',),
+    '玄武·分身': ('仙法3',), '赤风妖': ('仙法3',), '恶人虎': ('物理',),
+}
+SANJIE_SPELL_SKILLS.setdefault('混法5', 25)
+
+# 御前比武 / 扬威西域 / 收服叛军三档：怪物不再只按固定套路出法，
+# 而是每次行动从「治疗 / 仙族 / 妖族 / 人族 / 巫族 / 物理攻击」里随机选一种。
+# 这里按五个族分别给一组代表法术，施法时先随机族、再随机该族里的具体招式。
+SANJIE_FACTION_POOLS = {
+    '治疗': ('加血',),
+    '仙族': ('仙法3', '仙法5', '火法3', '火法5', '水系仙法'),
+    '妖族': ('震慑3', '震慑5'),
+    '人族': ('人法', '睡法', '混法5', '封印', '毒法'),
+    '巫族': ('蛊术',),
+}
+# 巫族的「蛊术」走 gushu 系技能（情蛊深种 6131），本地技能表里已确认存在。
+SANJIE_SPELL_SKILLS.setdefault('蛊术', 6131)
+# 三档对应的任务档位名（这些战斗里的所有单位都启用随机族法术）。
+SANJIE_RANDOM_FACTION_BRANCHES = ('御前比武', '扬威西域', '收服叛军')
+# 三档涵盖的具体战斗 npc（按场次精确匹配，避免测试/旧档的 branch 号不准时误判）。
+SANJIE_RANDOM_FACTION_NPCS = frozenset((
+    4103, 4108, 4111, 2150, 2156,          # 御前比武
+    4133, 4134, 4135, 4136, 4137,          # 扬威西域
+    4146, 4150, 4155, 4159,                # 收服叛军
+))
+
+# 表格 03 的统一出手口径：怪物两者都会，物理为主、法术穿插。
+# 之前每回合必放法术，看起来「只会法术、法术太频繁」，这里改成按概率选招。
+SANJIE_PHYSICAL_PERCENT = 55   # 每次行动直接物理攻击的概率（%)
+SANJIE_HEAL_PERCENT = 65       # 治疗型单位场上有伤员时优先加血的概率（%)
+SANJIE_PHYSICAL_MARKS = ('物理', '黑风突刺', '混世魔王斩')
+
+# 表格里的召唤物原本有些沿用了无效造型（如 2582 不在守护/怪物目录里），
+# 按本地怪物目录纠正；属性同时补上参考怪的血/攻/速/防与负抗仙法。
+SANJIE_SHAPE_FIXES = {
+    # 用户指定：李天佑召出的禁卫军用武大智造型 2582；属性另按禁卫军目录取。
+    '禁卫军': 2582, '小鬼': 2108, '小鬼甲': 2108, '厉鬼': 3235, '伍长': 2082,
+    '刺客': 3213, '水刺客': 3213, '妖族刺客': 3213,
+    '剑童': 3186, '剑奴': 3158, '弟子': 3186,
+    '幻影': 3213, '战场亡灵': 2082, '叛军小兵': 2082,
+    '突厥散兵': 3148, '突厥刀客': 3148, '突厥随从': 3148,
+    '刘洪（盗）': 2010, '武僧': 2011,
+    '李方': 112, '李方的分身': 112, '慕容弟子': 112, '慕容幻影': 112,
+    '水玲珑弟子': 303, '水玲珑幻影': 303,
+    '武尊神弟子': 311, '武尊神幻影': 311,
+    '杀破狼弟子': 213, '杀破狼幻影': 213,
+    '小兵': 2082, '小妖': 2107, '护阵小妖': 2107, '待机妖': 2107,
+    '龟丞相': 3151, '玄武': 2129, '玄武·分身': 2129,
+    '松明道人': 3251, '道童': 3251,
+}
+
+# 造型与参考属性来源可以不同：禁卫军按用户要求显示武大智造型 2582，
+# 但该造型不在怪物属性目录里，血/攻/速仍取禁卫军本体 2078。
+SANJIE_ATTR_SHAPES = {'禁卫军': 2078}
+
+
+@lru_cache(maxsize=None)
+def sanjie_reference(name, shape=None):
+    """按本地目录返回 (造型, 参考属性)，供召唤物对齐形象与数值。"""
+    shape = SANJIE_SHAPE_FIXES.get(name, shape)
+    attr_shape = SANJIE_ATTR_SHAPES.get(name, shape)
+    stats = {}
+    try:
+        species = json.loads(Path(__file__).with_name('native946_wilderness_data.json')
+                             .read_text('utf8'))['species'].get(str(attr_shape), {})
+        if 'hp_min' in species:stats['hpmax'] = int(species['hp_min'])
+        if 'mp_min' in species:stats['mpmax'] = int(species['mp_min'])
+        # 守护目录里的攻/速是原始成长值，战斗口径要除以 7 才与三界令
+        # 参考怪（禁卫军 hp1500 / 攻200 / 速180）同一量级。
+        if 'att_min' in species:stats['attack'] = max(1, int(species['att_min']) // 7)
+        if 'dod_min' in species:stats['initiative'] = max(1, int(species['dod_min']) // 7)
+    except Exception:
+        pass
+    if attr_shape in (2078, 2082, 2107, 2108):
+        # 三界令参考怪明确「负抗仙法」，目录里没有该字段时补上。
+        stats.setdefault('reference_element_resist',
+                         {'fire': -500, 'wind': -500, 'water': -500, 'thunder': -500})
+    return shape, stats
+
+
+def sanjie_spells_for(name):
+    for key, spells in SANJIE_UNIT_SPELLS.items():
+        if key == name or key in name:
+            return spells
+    return ('仙法3',)
+
+
+def sanjie_unit_spells(unit):
+    """表格 03 本次明确写出的技能优先；其余沿用按门派推断的旧映射。"""
+    spells = unit.get('spells') if isinstance(unit, dict) else None
+    return tuple(spells) if spells else sanjie_spells_for(unit.get('name', '') if isinstance(unit, dict) else unit)
+
+
+def sanjie_drop_substitutes(branch):
+    """表格掉落装备名 → 本机通用奖励池实际发放物品名。branch 可用档位名或 10~16 编号。"""
+    if isinstance(branch, int) and 10 <= branch < 10 + len(SANJIE_DATA['tiers']):
+        branch = SANJIE_DATA['tiers'][branch - 10]['branch']
+    refs = SANJIE_TIER_DROP_REFS.get(branch, ())
+    result = []
+    for name, ref in zip(SANJIE_TIER_DROPS.get(branch, ()), refs):
+        item = DATA['reward_map'].get(str(ref))
+        item_type = item['type'] if isinstance(item, dict) else item
+        meta = DATA['reward_metadata'].get(str(item_type), {})
+        result.append((name, meta.get('name', str(item_type))))
+    return result
+
 QUEST_PAGE=8
 # Quest receipts also hold legacy reference IDs. Keep native currency distinct.
 RENDE_REWARD_REF = -RENDE_TOKEN_TYPE
 HONGYI_REWARD_REF = -HONGYI_TOKEN_TYPE
 TOKEN_REWARD_TYPES = {-kind: kind for kind in TOKEN_ITEM_TYPES}
 SANJIE_TOKEN_REWARDS = (('rende_reward', RENDE_REWARD_REF), ('hongyi_reward', HONGYI_REWARD_REF))
+
+def quest_rings(kind,branch=0):
+    """三界令一轮需要打几场；branch 同时兼容 10~16 与 0~6 两种历史编号。"""
+    if kind=='sanjie':
+        tier=SANJIE_TIERS.get(branch)
+        if tier is None and type(branch) is int and 0<=branch<len(SANJIE_TIERS):
+            tier=SANJIE_TIERS.get(branch+10)
+        if tier is not None:return len(tier['targets'])
+    if kind in LOTUS_RULES:return int(LOTUS_RULES[kind].get('rings',1))
+    return 10
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
@@ -214,7 +395,9 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
     rare=False
     if kind=='sanjie':
         if (points if branch in SANJIE_TIERS else ring==10) and rng.randint(1,1000)<=500:
-            drops[rng.choice(meta['pools'][0])]=rng.randint(1,5)
+            # 表格里的套装散件尚无本地 type ID：先按通用奖励池补映射发放。
+            refs = SANJIE_TIER_DROP_REFS.get(SANJIE_TIERS[branch]['branch']) if branch in SANJIE_TIERS else None
+            drops[rng.choice(refs or meta['pools'][0])]=rng.randint(1,5)
     elif (kind!='ghost' or ring%2==0) and (kind!='king' or rng.randint(1,100)<=50):
         roll=rng.randint(1,1000);pools=meta['pools']
         if kind=='king' and roll==1 and rare_available:drops[rng.choice(pools[0])]=1;rare=True
@@ -229,6 +412,15 @@ def reward(kind,level,ring,rng,branch=0,*,rare_available=True):
 def settle_reward(db, game, task, ring, receipt_id, value, *, complete_round=True):
     from native946_experience_charm import reward_experience
     cid = game.progression.cid
+    if task['kind']=='sanjie' and value.get('points'):
+        earned=db.execute('SELECT COALESCE(SUM(r.points),0) FROM native_npc_quest_rewards r '
+                          'JOIN native_npc_quests q ON q.id=r.task_id '
+                          'WHERE r.character_id=? AND r.points>0 AND q.created>=?',
+                          (cid,day_start(int(time())))).fetchone()[0]
+        snapshot=game.progression._snapshot(db)
+        cap=daily_token_cap(snapshot.get('rebirth',0),snapshot['level'])
+        if cap:
+            value['points']=min(value['points'],max(0,cap-int(earned)))
     value['experience'] = reward_experience(db, cid, value['experience'], int(time()))
     db.execute('INSERT INTO native_npc_quest_rewards VALUES(?,?,?,?,?,?,?,?,?)',
                (task['id'],cid,receipt_id,value['experience'],value['gold'],value['guardian_experience'],
@@ -588,7 +780,12 @@ class Quests:
         games=self.g.party_service.participants(self.g)
         if not games:raise ValueError('请由队长领取任务，或先暂离队伍。')
         if kind=='school':games=[self.g]
-        if meta['team'] and self.g.party_service.team(self.p.cid) is None:raise ValueError('该任务需要先建立队伍。')
+        # 本机单人测试开关只影响三界令的组队门槛；正式规则仍为组队≥3人。
+        solo_test = kind == 'sanjie' and solo_allowed()
+        if meta['team'] and not solo_test and self.g.party_service.team(self.p.cid) is None:
+            raise ValueError('该任务需要先建立队伍。')
+        if tier and not solo_test and len((self.g.party_service.team(self.p.cid) or {}).get('members',()))<SANJIE_TEAM_MIN:
+            raise ValueError('三界令任务必须组队且至少3人。')
         token=token_hex(24);rng=Random(token);now=int(time());day=day_key(now)
         with self.p.transaction() as db:
             rings={}
@@ -872,11 +1069,41 @@ def reference_roster(task, party_size):
 class QuestBattle(WildBattle):
     charge_guardian_participation_on_retreat = False
 
+    def sanjie_has_female(self,games=None):
+        """表格 03 李二：队里有女玩家带 3 小鬼甲，没有则多带 3 只。"""
+        for game in (games if games is not None else self.games).values():
+            if getattr(game,'sex',None)==2:return True
+            character=getattr(game,'character',{}) or {}
+            if character.get('sex')==2:return True
+            try:
+                if game.progression.snapshot(fields=('sex',)).get('sex')==2:return True
+            except Exception:
+                pass
+        return False
+
     def __init__(self,leader,games,task):
         self.task=dict(task)
         self.sanjie_tier=SANJIE_TIERS.get(task['branch']) if task['kind']=='sanjie' else None
-        self.sanjie_script=SANJIE_OPPONENTS[str(task['npc'])] if self.sanjie_tier else {}
-        if self.sanjie_script.get('summon'):
+        self.sanjie_script=dict(SANJIE_OPPONENTS.get(str(task['npc']),{})) if self.sanjie_tier else {}
+        self.sanjie_rule=SANJIE_FIGHT_RULES.get(str(task['npc']),{}) if self.sanjie_tier else {}
+        self.sanjie_phase=0
+        self.sanjie_flags=set()
+        if self.sanjie_rule.get('extra_if_no_female') and not self.sanjie_has_female(games):
+            rule=dict(self.sanjie_rule)
+            rule['roster']=list(rule['roster'])+list(rule['extra_if_no_female'])
+            self.sanjie_rule=rule
+            self.sanjie_extra_notice=rule.get('extra_notice')
+        else:
+            self.sanjie_extra_notice=None
+        if self.sanjie_rule.get('roster'):
+            # 表格口径优先于旧的 duel 数据：阵容、回合事件全部由复刻规则接管。
+            self.sanjie_script['party']=[dict(name=u['name'],shape=u['shape'])
+                                         for u in self.sanjie_rule['roster']]
+            self.sanjie_script['summon']=None
+        if self.sanjie_tier:
+            self.on_round_start=partial(self.sanjie_round,before_actions=True)
+            self.after_round=partial(self.sanjie_round,before_actions=False)
+        elif self.sanjie_script.get('summon'):
             if self.sanjie_script['summon'].get('trigger')=='party':
                 self.on_round_start=partial(self.reinforce_sanjie,before_actions=True)
             else:
@@ -888,8 +1115,12 @@ class QuestBattle(WildBattle):
         if self.sanjie_script:
             stats=dict(roster[0]['combat_stats'])
             stats.pop('reference_monster',None)
-            roster=[dict(name=unit['name'],type=unit['shape'],guardian_type=0,combat_stats=dict(stats))
-                    for unit in self.sanjie_script['party']]
+            built=[]
+            for unit in self.sanjie_script['party']:
+                shape,ref_stats=sanjie_reference(unit['name'],unit['shape'])
+                combat=dict(stats);combat.update(ref_stats)
+                built.append(dict(name=unit['name'],type=shape,guardian_type=0,combat_stats=combat))
+            roster=built
         buzhou_patrol = task.get('school_objective') == 'patrol' and task['scene'] == 2360
         if buzhou_patrol:
             # The captured Buzhou patrol has two distinct models. Keep the
@@ -904,6 +1135,7 @@ class QuestBattle(WildBattle):
             # resource ID. Patrol fights keep the terrain at the encounter.
             zone['battle_map'] = 0
         super().__init__(leader,games,zone)
+        self.apply_sanjie_unit_flags(self.sanjie_rule.get('roster') or ())
         if task['kind']=='school':
             hero=self.state['fighters'][self.leader]
             enemies = self.enemies()
@@ -917,7 +1149,9 @@ class QuestBattle(WildBattle):
             self.project()
 
     def entry_notice(self):
-        return self.sanjie_script.get('challenge') or '任务战斗已开始。'
+        notice=self.sanjie_script.get('challenge') or '任务战斗已开始。'
+        if getattr(self,'sanjie_extra_notice',None):notice+=' '+self.sanjie_extra_notice
+        return notice
 
     def reinforce_sanjie(self,runtime,before_actions):
         summon=self.sanjie_script.get('summon')
@@ -936,18 +1170,495 @@ class QuestBattle(WildBattle):
         slots.extend(slot for slot in range(1,ENEMY_SLOTS+1) if slot not in occupied and slot not in slots)
         fid=max(actor['id'] for actor in runtime.fighters.values() if actor['camp']==3)
         game=self.games[self.leader]
+        for slot in slots:
+            for old in list(runtime.fighters.values()):
+                if (old['camp']==3 and old['slot']==slot and old['hp']<=0
+                        and not old.get('removed')):
+                    old['removed']=True
+                    runtime.out.append(packet(2137,['number'],[old['id']]))
         units=(unit for unit in summon['units'] for _ in range(unit.get('count',1)))
         for slot,unit in zip(slots,units):
             fid+=1
-            hp=max(1,ref['hpmax']//3)
+            shape,ref_stats=sanjie_reference(unit['name'],unit['shape'])
+            hp=max(1,ref_stats.get('hpmax',ref['hpmax']//3))
+            mp=max(0,ref_stats.get('mpmax',0))
             level=ref['level']
-            enemy=dict(id=fid,name=unit['name'],type=unit['shape'],guardian_type=0,kind='enemy',camp=3,
-                       slot=slot,hp=hp,hpmax=hp,mp=0,mpmax=0,level=level,attack=max(1,ref['attack']//2),
-                       initiative=max(1,ref['initiative']//2),defense=0,captured=False,removed=False,exit_on_defeat=False)
+            enemy=dict(id=fid,name=unit['name'],type=shape,guardian_type=0,kind='enemy',camp=3,
+                       slot=slot,hp=hp,hpmax=hp,mp=mp,mpmax=mp,level=level,
+                       attack=max(1,ref_stats.get('attack',ref['attack']//2)),
+                       initiative=max(1,ref_stats.get('initiative',ref['initiative']//2)),
+                       defense=ref_stats.get('defense',0),
+                       reference_element_resist=ref_stats.get('reference_element_resist',{}),
+                       sanjie_spells=sanjie_unit_spells(unit),
+                       captured=False,removed=False,exit_on_defeat=False)
             runtime.fighters[fid]=enemy
             runtime.prepare(enemy)
             runtime.out.append(game.fighter(fid,enemy['type'],enemy['name'],3,2,slot,level,mid=2128))
             runtime.bars(enemy,initialize=True)
+
+    # ---- 表格复刻：逐场战斗机制执行器 ---------------------------------
+    def apply_sanjie_unit_flags(self,units):
+        """把表格里的「最后杀 / 顺序 / 无敌 / 狂暴」标记落到战斗单位上。"""
+        for unit in units:
+            fighter=next((f for f in self.state['fighters'].values()
+                          if f['camp']==3 and f.get('name')==unit['name']),None)
+            if fighter is None:continue
+            fighter['sanjie_initial']=True
+            fighter['sanjie_spells']=sanjie_unit_spells(unit)
+            for key,flag in (('immune_until','sanjie_immune_until'),
+                             ('enrage_hp','sanjie_enrage_hp')):
+                if key in unit:fighter[flag]=unit[key]
+            if 'immune_until_minions_le' in unit:
+                # 引擎口径是「场上存活小怪数 >= 该值时无敌」，表格写的是
+                # 「<= N 才可击杀」，因此阈值要 +1。
+                fighter['sanjie_immune_while_minions']=int(unit['immune_until_minions_le'])+1
+            for flag in ('last','order','no_early_death','wait_first'):
+                if flag in unit:fighter['sanjie_'+flag]=unit[flag]
+            if unit.get('weak'):
+                fighter['sanjie_weak']=unit['weak']
+                if unit['weak']=='magic':
+                    fighter['reference_element_resist']={k:-1000 for k in ('fire','wind','water','thunder')}
+                elif unit['weak']=='physical':
+                    fighter['defense']=0
+
+    def sanjie_notice(self,runtime,text):
+        if text:runtime.out.append(screen_notice(text))
+
+    def sanjie_enemies(self,runtime,living=True):
+        return [f for f in runtime.fighters.values() if f['camp']==3
+                and (not f.get('removed') and (f['hp']>0 or not living))]
+
+    def sanjie_players(self,runtime,scope):
+        if scope=='enemies':return self.sanjie_enemies(runtime)
+        if scope=='minions':
+            boss=self.sanjie_rule.get('roster') or []
+            boss_name=boss[0]['name'] if boss else self.task.get('name')
+            return [f for f in self.sanjie_enemies(runtime) if f.get('name')!=boss_name]
+        players=[f for f in runtime.fighters.values() if f['camp']==4 and not f.get('removed')]
+        if scope=='guardians':return [f for f in players if f.get('kind')=='pet']
+        if scope=='heroes':return [f for f in players if f.get('kind')=='hero']
+        if scope in ('male_heroes','female_heroes'):
+            want=1 if scope=='male_heroes' else 2
+            result=[]
+            for f in players:
+                if f.get('kind')!='hero':continue
+                sex=f.get('sex')
+                if sex is None:
+                    game=self.games.get(f.get('owner') or f.get('id'))
+                    character=getattr(game,'character',{}) or {}
+                    sex=character.get('sex')
+                if sex==want:result.append(f)
+            return result
+        return players
+
+    def sanjie_targets(self,runtime,event):
+        scope=event.get('scope','unit')
+        if scope=='unit':
+            name=event.get('unit')
+            # A dead boss must not keep shouting or casting on later rounds.
+            found=[f for f in runtime.fighters.values() if f.get('name')==name
+                   and f['hp']>0 and not f.get('removed')]
+            return [found[0]] if found else []
+        return self.sanjie_players(runtime,scope)
+
+    def sanjie_spawn_slots(self,runtime,occupied):
+        """召唤槽位：先按死亡先后复用墓碑位（新怪顶替死者位置），再用纯空位。
+
+        直接从小到大取空位会让新怪落到从未用过的后排空位，而死者位置空着；
+        这里把「已经倒下、留下墓碑」的槽位排在最前，保证视觉上就是补位。
+        """
+        dead=[f for f in runtime.fighters.values() if f['camp']==3
+              and not f.get('removed') and f['hp']<=0]
+        dead.sort(key=lambda f:(f.get('role_death_round',runtime.round),f['slot']))
+        tombstone=[]
+        seen=set()
+        for fighter in dead:
+            slot=fighter['slot']
+            if slot not in occupied and slot not in seen:
+                seen.add(slot);tombstone.append(slot)
+        free=[slot for slot in range(1,ENEMY_SLOTS+1)
+              if slot not in occupied and slot not in seen]
+        return tombstone+free
+
+    def spawn_sanjie_units(self,runtime,units):
+        """按表格阵容补充敌人；槽位与战报包沿用现有召唤实现。"""
+        spawned=[]
+        reference=next((f for f in runtime.fighters.values() if f['camp']==3),None)
+        if reference is None:return spawned
+        occupied={f['slot'] for f in runtime.fighters.values()
+                  if f['camp']==3 and not f.get('removed') and f['hp']>0}
+        slots=self.sanjie_spawn_slots(runtime,occupied)
+        fid=max(f['id'] for f in runtime.fighters.values() if f['camp']==3)
+        game=self.games[self.leader]
+        for slot in slots:
+            # A defeated monster leaves a tombstone in its slot. Reusing that
+            # slot must clear the corpse first or the newcomer is drawn on top.
+            for old in list(runtime.fighters.values()):
+                if (old['camp']==3 and old['slot']==slot and old['hp']<=0
+                        and not old.get('removed')):
+                    old['removed']=True
+                    runtime.out.append(packet(2137,['number'],[old['id']]))
+        for slot,unit in zip(slots,units):
+            fid+=1
+            shape,ref_stats=sanjie_reference(unit['name'],unit['shape'])
+            hp=max(1,ref_stats.get('hpmax',reference.get('hpmax',1)//3))
+            mp=max(0,ref_stats.get('mpmax',0))
+            fighter=dict(id=fid,name=unit['name'],type=shape,guardian_type=0,kind='enemy',camp=3,
+                         slot=slot,hp=hp,hpmax=hp,mp=mp,mpmax=mp,level=reference.get('level',1),
+                         attack=max(1,ref_stats.get('attack',reference.get('attack',1)//2)),
+                         initiative=max(1,ref_stats.get('initiative',reference.get('initiative',1)//2)),
+                         defense=ref_stats.get('defense',0),
+                         reference_element_resist=ref_stats.get('reference_element_resist',{}),
+                         sanjie_spells=sanjie_unit_spells(unit),
+                         captured=False,removed=False,exit_on_defeat=False)
+            for key,flag in (('immune_until','sanjie_immune_until'),
+                             ('enrage_hp','sanjie_enrage_hp')):
+                if key in unit:fighter[flag]=unit[key]
+            if 'immune_until_minions_le' in unit:
+                fighter['sanjie_immune_while_minions']=int(unit['immune_until_minions_le'])+1
+            for flag in ('last','order','no_early_death','wait_first'):
+                if flag in unit:fighter['sanjie_'+flag]=unit[flag]
+            if unit.get('weak'):
+                fighter['sanjie_weak']=unit['weak']
+                if unit['weak']=='magic':
+                    fighter['reference_element_resist']={k:-1000 for k in ('fire','wind','water','thunder')}
+                elif unit['weak']=='physical':
+                    fighter['defense']=0
+            runtime.fighters[fid]=fighter
+            runtime.prepare(fighter)
+            # 当回合入场的召唤物先站位，下一回合才出手（与召唤兽入场口径一致）。
+            fighter['sanjie_join_round']=runtime.round
+            runtime.out.append(game.fighter(fid,fighter['type'],fighter['name'],3,2,slot,fighter['level'],mid=2128))
+            runtime.bars(fighter,initialize=True)
+            spawned.append(fighter)
+        return spawned
+
+    def sanjie_condition(self,runtime,event,targets):
+        caster=event.get('unit')
+        if caster and not any(f.get('name')==caster and f['hp']>0 and not f.get('removed')
+                              for f in runtime.fighters.values()):
+            return False
+        condition=event.get('condition')
+        if not condition:return True
+        if condition=='all_enemies_alive':
+            initial=[f for f in self.sanjie_enemies(runtime) if f.get('sanjie_initial')]
+            return bool(initial) and all(f['hp']>0 for f in initial)
+        if condition=='enemies_le':return len(self.sanjie_enemies(runtime))<=event['value']
+        if condition=='unit_hurt':return any(f['hp']<f['hpmax'] for f in targets)
+        if condition=='any_unit_hurt':
+            return any(f['hp']<f['hpmax'] for f in self.sanjie_enemies(runtime))
+        if condition=='unit_hp_below':
+            return any(f['hp']*100<f['hpmax']*event['pct'] for f in targets)
+        if condition=='minions_le':return len(self.sanjie_targets(runtime,dict(scope='minions')))<=event['value']
+        return True
+
+    def sanjie_random_faction_branch(self):
+        """御前比武 / 扬威西域 / 收服叛军三档启用随机族法术 + 物理。"""
+        # 按场次 npc 精确匹配；npc 有效时不再用 branch 兜底，
+        # 避免旧档/脚手架里 branch 号与实际场次不符而误判。
+        try:
+            npc=int(self.task.get('npc',0))
+            if npc:return npc in SANJIE_RANDOM_FACTION_NPCS
+        except (TypeError,ValueError):
+            pass
+        branch=self.task.get('branch')
+        if isinstance(branch,int):
+            branch=(SANJIE_TIERS.get(branch) or {}).get('branch')
+        return branch in SANJIE_RANDOM_FACTION_BRANCHES
+
+    def sanjie_cast(self,runtime,actor,sid,target_id):
+        """施法是否真的发出去了：没包说明被控/法力不足，交给普攻兜底。"""
+        before=len(runtime.out)
+        runtime.cast(actor,sid,target_id)
+        return len(runtime.out)>before
+
+    def sanjie_attack(self,runtime,actor,targets):
+        """怪物的普通物理攻击：走正常出手包，客户端才会播攻击动作。"""
+        if not targets:return False
+        before=len(runtime.out)
+        runtime.attack(actor,targets[runtime.rng.randrange(len(targets))])
+        return len(runtime.out)>before
+
+    def sanjie_enemy_action(self,runtime,actor,targets):
+        """表格 03：怪物既会物理攻击也会法术，普攻为主、法术穿插。"""
+        if not self.sanjie_tier or actor['hp']<=0 or actor.get('removed'):return False
+        if not targets:return False
+        # 召唤入场当回合不行动：玩家交完指令先看到小怪就位，随后才是玩家操作。
+        if actor.get('sanjie_join_round')==runtime.round:return True
+        spells=actor.get('sanjie_spells') or sanjie_spells_for(actor.get('name',''))
+        allies=[f for f in runtime.living(actor['camp']) if f['hp']<f['hpmax']]
+        heals=[s for s in spells if s in ('加血','治疗')]
+        # 治疗型单位场上有伤员时先补血，否则它们会变成只会砍人的怪。
+        if heals and allies and runtime.rng.randrange(100)<SANJIE_HEAL_PERCENT:
+            sid=SANJIE_SPELL_SKILLS.get(heals[0])
+            if sid and self.sanjie_cast(runtime,actor,sid,allies[runtime.rng.randrange(len(allies))]['id']):
+                return True
+        # 普攻优先：每回合约六成直接物理攻击，法术只是穿插，不再每回合必放。
+        if runtime.rng.randrange(100)<SANJIE_PHYSICAL_PERCENT:
+            if self.sanjie_attack(runtime,actor,targets):return True
+
+        # 御前比武 / 扬威西域 / 收服叛军：从
+        # 「治疗 / 仙族 / 妖族 / 人族 / 巫族」随机抽一族再抽一招。
+        if self.sanjie_random_faction_branch():
+            family=tuple(SANJIE_FACTION_POOLS)[runtime.rng.randrange(len(SANJIE_FACTION_POOLS))]
+            spell=SANJIE_FACTION_POOLS[family][runtime.rng.randrange(len(SANJIE_FACTION_POOLS[family]))]
+        else:
+            candidates=[s for s in spells if s not in SANJIE_PHYSICAL_MARKS]
+            if not candidates:return self.sanjie_attack(runtime,actor,targets)
+            spell=candidates[(runtime.round+actor.get('slot',1)-1)%len(candidates)]
+
+        if spell in ('加血','治疗'):
+            sid=SANJIE_SPELL_SKILLS.get(spell)
+            if sid and allies:
+                if self.sanjie_cast(runtime,actor,sid,allies[runtime.rng.randrange(len(allies))]['id']):
+                    return True
+            # 没伤员/没技能时改为普攻，不要空过一回合。
+            return self.sanjie_attack(runtime,actor,targets)
+        sid=SANJIE_SPELL_SKILLS.get(spell)
+        if not sid:return self.sanjie_attack(runtime,actor,targets)
+        target=targets[runtime.rng.randrange(len(targets))]
+        if not self.sanjie_cast(runtime,actor,sid,target['id']):
+            return self.sanjie_attack(runtime,actor,targets)
+        return True
+
+    def force_sanjie_sleep(self,runtime,targets,rounds):
+        from native946_role_battle import STATUS
+        for target in targets:
+            if target['hp']<=0 or target.get('removed'):continue
+            target['controls']['faint']=max(target['controls'].get('faint',0),runtime.round+rounds-1)
+            target.setdefault('role_control_info',{})['faint']=dict(source=0)
+            runtime.out.append(nums(2130,target['id'],STATUS['faint'],0))
+
+    def run_sanjie_event(self,runtime,event):
+        op=event['op']
+        targets=self.sanjie_targets(runtime,event)
+        # Events that name a speaker/caster are skipped entirely once it dies.
+        if event.get('scope')=='unit' and not targets:return
+        if not self.sanjie_condition(runtime,event,targets):return
+        if op=='summon':
+            self.spawn_sanjie_units(runtime,event['units'])
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='summon_random':
+            unit=event['units'][runtime.rng.randrange(len(event['units']))]
+            self.spawn_sanjie_units(runtime,[dict(unit)])
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='summon_if_empty':
+            minions=self.sanjie_targets(runtime,dict(scope='minions'))
+            if minions:return
+            boss=self.sanjie_targets(runtime,dict(scope='unit',unit=self.task.get('name')))
+            if event.get('heal') and boss:
+                runtime.heal(boss[0],boss[0],boss[0]['hpmax'])
+            self.spawn_sanjie_units(runtime,event['units'])
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='summon_on_minion_death':
+            if not self.state.get('sanjie_minion_died'):return
+            self.state['sanjie_minion_died']=False
+            self.spawn_sanjie_units(runtime,event['units'])
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='summon_when':
+            self.spawn_sanjie_units(runtime,event['units'])
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='heal_minions':
+            amount=int(event.get('amount',9999))
+            for fighter in self.sanjie_targets(runtime,dict(scope='minions')):
+                if fighter['hp']<=0:continue
+                fighter['hp']=min(fighter['hpmax'],fighter['hp']+amount)
+                runtime.bars(fighter)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='hp_half_players':
+            for fighter in self.sanjie_players(runtime,'players'):
+                if fighter['hp']<=0:continue
+                fighter['hp']=max(1,fighter['hp']//2)
+                runtime.bars(fighter)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='leave':
+            for target in targets:
+                target['removed']=True
+                runtime.out.append(nums(2142,target['id'],3))
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='return':
+            for target in runtime.fighters.values():
+                if target['camp']!=3 or target.get('name')!=event.get('unit'):continue
+                target['removed']=False
+                if target['hp']<=0:
+                    # The tombstone from the earlier death must be removed
+                    # before the same fighter is published again.
+                    runtime.out.append(packet(2137,['number'],[target['id']]))
+                    target['hp']=max(1,target['hpmax']//4)
+                runtime.out.append(self.games[self.leader].fighter(target['id'],target['type'],target['name'],
+                                                                   3,2,target['slot'],target['level'],mid=2128))
+                runtime.bars(target,initialize=True)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='buff':
+            for target in targets:
+                if target['hp']>0:runtime.buff(target,event['stat'],event['amount'],duration=10,source=9900)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='heal':
+            source=next((f for f in runtime.fighters.values() if f['camp']==3),None)
+            for target in targets:
+                if target['hp']<=0:continue
+                amount=target['hpmax']*event.get('pct',100)//100 if 'pct' in event else event.get('amount',1)
+                runtime.heal(source or target,target,amount)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='sleep':
+            self.force_sanjie_sleep(runtime,targets,event.get('duration',2))
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='hp_half':
+            for target in targets:
+                if target['hp']<=0:continue
+                reduced=max(1,target['hp']//2)
+                runtime.out.append(nums(2164,target['id'],reduced-target['hp'],1,0))
+                target['hp']=reduced;runtime.bars(target)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='dot':
+            source=next((f for f in runtime.fighters.values() if f['camp']==3),None)
+            for target in targets:
+                if target['hp']<=0:continue
+                runtime.out.append(nums(2164,target['id'],-event['amount'],1,0))
+                target['hp']=max(0,target['hp']-event['amount'])
+                runtime.bars(target)
+                if target['hp']<=0 and source is not None:runtime.kill(source,target)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='aoe_damage':
+            source=self.sanjie_targets(runtime,dict(scope='unit',unit=event.get('unit'))) or \
+                   next((f for f in runtime.fighters.values() if f['camp']==3),None)
+            for target in targets:
+                if target['hp']<=0:continue
+                amount=max(1,target['hpmax']*event.get('pct',0)//100 or event.get('amount',1))
+                runtime.out.append(nums(2164,target['id'],-amount,1,0))
+                target['hp']=max(0,target['hp']-amount)
+                runtime.bars(target)
+                if target['hp']<=0 and source is not None:runtime.kill(source,target)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='self_growth':
+            for target in targets:
+                target['hp']=max(1,target['hp']+event.get('hp',0))
+                runtime.out.append(nums(2164,target['id'],event.get('hp',0),1,0))
+                if event.get('attack'):runtime.buff(target,'attack',event['attack'],duration=10,source=9901)
+                runtime.bars(target)
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='big_strike':
+            for target in targets:
+                runtime.out.append(screen_notice(event.get('notice',''))) if event.get('notice') else None
+                for _ in range(event.get('hits',1)):
+                    victims=self.sanjie_players(runtime,'players')
+                    if not victims:break
+                    victim=victims[runtime.rng.randrange(len(victims))]
+                    runtime.damage(target,victim,max(1,target['attack']*event.get('factor',100)//100),'physical',active=False)
+        elif op=='flee':
+            for target in targets:
+                if runtime.rng.randrange(100)<event.get('chance',0):
+                    target['removed']=True
+                    runtime.out.append(nums(2142,target['id'],3))
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='shield':
+            for target in targets:runtime.grant_timed_shield(target,event['family'],event.get('rounds',3))
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='immune':
+            for target in targets:
+                target['sanjie_immune_until']=runtime.round+event.get('rounds',3)-1
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='immune_notice':
+            self.sanjie_notice(runtime,event.get('notice'))
+        elif op=='enrage':
+            for target in targets:
+                if target['hp']*100<=target['hpmax']*event.get('pct',50) and not target.get('sanjie_enraged'):
+                    target['sanjie_enraged']=True
+                    runtime.buff(target,'attack',target['attack'],duration=10,source=9902)
+                    self.sanjie_notice(runtime,event.get('notice'))
+
+    def sanjie_round(self,runtime,before_actions):
+        if not self.sanjie_tier:return
+        if self.sanjie_script.get('summon') and not self.sanjie_rule.get('roster'):
+            self.reinforce_sanjie(runtime,before_actions=before_actions)
+        rule=self.sanjie_rule
+        if not rule:return
+        for target in self.sanjie_enemies(runtime,living=False):
+            if target.get('sanjie_enrage_hp') and target['hp']>0:
+                self.run_sanjie_event(runtime,dict(op='enrage',scope='unit',unit=target['name'],
+                                                   pct=target['sanjie_enrage_hp'],notice='恶人虎气血过半，狂性大发！'))
+        for event in rule.get('events',()):
+            default_at='start' if event['op'] in ('leave','return','sleep','immune','immune_notice','hp_half','buff') else 'end'
+            if event.get('at',default_at)!=('start' if before_actions else 'end'):continue
+            if event.get('once') and event.get('id',event['op']) in self.sanjie_flags:continue
+            if not event.get('watch') and 'round' in event and int(runtime.round)!=int(event['round']):continue
+            if 'from_round' in event and runtime.round<int(event['from_round']):continue
+            if 'interval' in event and (runtime.round-event.get('from_round',1))%int(event['interval']):continue
+            self.run_sanjie_event(runtime,event)
+            if event.get('once'):self.sanjie_flags.add(event.get('id',event['op']))
+
+    def sanjie_next_phase(self,runtime):
+        phases=self.sanjie_rule.get('phases',())
+        if self.sanjie_phase>=len(phases):return False
+        phase=phases[self.sanjie_phase]
+        self.sanjie_phase+=1
+        self.state['sanjie_minion_died']=False
+        self.sanjie_notice(runtime,phase.get('notice'))
+        units=[dict(u) for u in phase['roster']]
+        spawned=self.spawn_sanjie_units(runtime,units)
+        self.apply_sanjie_unit_flags(units)
+        return True
+
+    def on_fighter_down(self,runtime,killer,target):
+        """死亡回调：表格中「BOSS 必须最后杀」「乱序满血回场」「分阶段」统一在此处理。"""
+        if not self.sanjie_rule or target['camp']!=3:return False
+        name=target.get('name','')
+        if target.get('sanjie_last') and self.sanjie_enemies(runtime):
+            death_events=[e for e in self.sanjie_rule.get('deaths',())
+                          if e.get('unit') and e['unit'] in name]
+            if not death_events:
+                runtime.revive(killer,target,target.get('hpmax',1))
+                self.spawn_sanjie_units(runtime,[sanjie_unit('护阵小妖',2082)])
+                self.sanjie_notice(runtime,'守阵者不可先死！他满血回到阵中，又带上一名小妖。')
+                return True
+        if target.get('sanjie_order'):
+            if any(f.get('sanjie_order',99)<target['sanjie_order'] for f in self.sanjie_enemies(runtime)):
+                runtime.revive(killer,target,target.get('hpmax',1))
+                self.sanjie_notice(runtime,'乱序击杀无效！'+name+'满血回场。')
+                return True
+        if target.get('sanjie_no_early_death') and self.sanjie_enemies(runtime):
+            runtime.revive(killer,target,target.get('hpmax',1))
+            for fighter in self.sanjie_enemies(runtime):
+                fighter['sanjie_immune_until']=runtime.round+2
+            self.sanjie_notice(runtime,name+'不能先死！他满血起身，众妖获得两回合无敌。')
+            return True
+        if any(f.get('sanjie_wait_first') for f in self.sanjie_enemies(runtime)) and not target.get('sanjie_wait_first'):
+            runtime.revive(killer,target,target.get('hpmax',1))
+            self.spawn_sanjie_units(runtime,[sanjie_unit('小妖',2082),sanjie_unit('小妖',2082)])
+            self.sanjie_notice(runtime,'待机妖尚未伏诛，'+name+'竟又满血归来！')
+            return True
+        boss_name=(self.sanjie_rule.get('roster') or [{}])[0].get('name')
+        if name!=boss_name:self.state['sanjie_minion_died']=True
+        for event in self.sanjie_rule.get('deaths',()):
+            if event.get('unit') and event['unit'] not in name:continue
+            op=event['op']
+            if op=='summon':
+                self.spawn_sanjie_units(runtime,[dict(u) for u in event['units']])
+            elif op=='revive':
+                runtime.revive(killer,target,target.get('hpmax',1))
+            elif op=='heal':
+                for fighter in self.sanjie_enemies(runtime):runtime.heal(killer,fighter,fighter['hpmax'])
+            elif op=='immune':
+                for fighter in self.sanjie_enemies(runtime):fighter['sanjie_immune_until']=runtime.round+event.get('rounds',2)
+            elif op=='dot':
+                for fighter in self.sanjie_players(runtime,'players'):
+                    runtime.out.append(nums(2164,fighter['id'],-fighter['hp']//2,1,0))
+                    fighter['hp']-=fighter['hp']//2;runtime.bars(fighter)
+            elif op=='heal_minions':
+                amount=int(event.get('amount',9999))
+                for fighter in self.sanjie_targets(runtime,dict(scope='minions')):
+                    if fighter['hp']<=0:continue
+                    fighter['hp']=min(fighter['hpmax'],fighter['hp']+amount)
+                    runtime.bars(fighter)
+            elif op=='hp_half_players':
+                for fighter in self.sanjie_players(runtime,'players'):
+                    if fighter['hp']<=0:continue
+                    fighter['hp']=max(1,fighter['hp']//2)
+                    runtime.bars(fighter)
+            self.sanjie_notice(runtime,event.get('notice'))
+        if not self.sanjie_enemies(runtime):
+            return self.sanjie_next_phase(runtime)
+        return False
 
     def advance_sanjie(self,db,members):
         stage=members[0][1]+1
@@ -1083,7 +1794,11 @@ def task_details(row):
         title='【三界令】'+tier['branch']
         total=len(tier['targets'])
         text=f'前往{world().scene(row["scene"])["scene_name"]}挑战{row["name"]}（{row["x"]}，{row["y"]}）。第{row["ring"]}/{total}场。'
-        description='清完本轮的全部目标后获得三界令。'
+        description=f'清完本轮全部 {total} 场后获得{tier["token_points"]}枚三界令。'
+        if drops:=SANJIE_TIER_DROPS.get(tier['branch']):
+            pairs=sanjie_drop_substitutes(row['branch'])
+            description+='#r战斗有概率掉落同档装备（表格名→本机通用池发放）：'
+            description+='#r'+'#r'.join(f'{name}→{actual}' for name,actual in pairs)+'。'
         if hongyi := tier.get('hongyi_reward'):
             description+=f'本机每名符合结算条件的参战队员另获{hongyi["amount"]}枚鸿义令。'
     elif row.get('supply_item'):
