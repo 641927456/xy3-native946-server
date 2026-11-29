@@ -180,9 +180,10 @@ class BattlePresentationTests(unittest.TestCase):
     def test_anger_advances_for_players_in_both_camps(self):
         hero = dict(id=11, kind='hero', camp=4, hp=1000, hpmax=1000, mp=20, mpmax=20)
         opponent = dict(hero, id=12, camp=3)
+        departed = dict(hero, id=13, removed=True)
         guardian = dict(hero, id=21, kind='pet', owner=11, role_anger=10)
         monster = dict(hero, id=31, kind='enemy', camp=3, role_anger=10)
-        fighters = {actor['id']:actor for actor in (hero,opponent,guardian,monster)}
+        fighters = {actor['id']:actor for actor in (hero,opponent,departed,guardian,monster)}
         runtime = Runtime(fighters, {}, 1, Random(0), {})
         for attacker,target in ((hero,opponent),(opponent,hero),(guardian,monster),(monster,guardian)):
             self.assertEqual(runtime.damage(attacker,target,50),50)
@@ -191,9 +192,18 @@ class BattlePresentationTests(unittest.TestCase):
             self.assertEqual(self.g.battle_vitals_packet(creature),
                              nums(2148,creature['id'],950,1000,1000,20,20,20,-1,-1,0))
         self.assertEqual((hero['role_anger'],opponent['role_anger']),(4,4))
+        runtime.damage(hero,opponent,opponent['hp'])
+        self.assertEqual((opponent['hp'],opponent['role_anger']),(0,4))
         self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,5),nums(2158,12,8,5)])
+
+        revival = Runtime(fighters, {}, 2, Random(0), {})
+        self.assertTrue(revival.revive(opponent,opponent,50))
+        self.assertEqual((opponent['hp'],opponent['role_anger']),(50,5))
+        self.assertIn(nums(2145,opponent['id']),revival.out)
+        self.assertFalse(any(p.startswith(nums(2158,opponent['id'],8)) for p in revival.out))
         self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,6),nums(2158,12,8,6)])
         self.assertEqual(advance_battle_anger(fighters),[])
+        self.assertEqual(departed['role_anger'],4)
 
     def test_battle_hit_and_cast_update_only_the_changed_power_fields(self):
         runtime,fighters = self.runtime()

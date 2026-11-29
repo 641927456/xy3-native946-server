@@ -464,7 +464,7 @@ def fighter_vitals_packet(actor):
 def advance_battle_anger(fighters):
     replies = []
     for actor in fighters.values():
-        if actor.get('kind') != 'hero' or actor.get('removed') or actor['hp'] <= 0:
+        if actor.get('kind') != 'hero' or actor.get('removed'):
             continue
         before = actor.get('role_anger', RULE['anger_start'])
         after = min(RULE['anger_max'], before + RULE['anger_per_round'])

@@ -506,6 +506,8 @@ class DailyContentTests(unittest.TestCase):
                     fixture.choose(npc,1)
                     battle=fixture.a._wild_battle
                     self.assertTrue(all(game._wild_battle is battle for game in fixture.games))
+                    # Production seeds from a random battle ID; use a repeatable draw for the reward fixture.
+                    battle.rng.seed(npc)
                     fixture.fight_sanjie(battle)
                 with fixture.a.progression.transaction(write=False) as db:
                     for game in fixture.games:
