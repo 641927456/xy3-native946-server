@@ -134,6 +134,10 @@ class ProgressionTests(unittest.TestCase):
                                         (self.p.cid,)).fetchone())
 
     def test_split_merge_and_reload_conserve_items(self):
+        from native946_summons import Summons
+
+        # Mirror gameplay startup so inventory cascades have their parent table.
+        Summons(self.p)
         item=self.p.snapshot()['items'][0]
         self.p.split(item['id'],8,10,2)
         stack=[i for i in self.p.snapshot()['items'] if i['type']==item['type']]

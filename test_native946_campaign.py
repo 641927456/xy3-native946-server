@@ -589,6 +589,9 @@ class CampaignTests(unittest.TestCase):
         for kind in (4017,4018):self.assertEqual(sum(i['amount'] for i in s['items'] if i['type']==kind),3)
     def test_delivery_uses_open_pages_and_does_not_merge_expiring_stacks(self):
         from native946_campaign import deliver
+
+        # Classic 946 configs.wdf/505d8e68, 铸金石 (46631).
+        stack_limit = 9999
         with self.p.transaction() as db:
             db.execute("INSERT INTO cosmetic_features VALUES(?, 'bag_item', 1, 0)", (self.p.cid,))
             occupied = {r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=8', (self.p.cid,))}
@@ -596,12 +599,13 @@ class CampaignTests(unittest.TestCase):
                 db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,8,?,1)', (self.p.cid, slot))
             expiring = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,46631,16,1,1)', (self.p.cid,)).lastrowid
             db.execute('INSERT INTO cosmetic_expiry VALUES(?,1)', (expiring,))
-            db.execute("INSERT INTO native_campaign_pending VALUES(?, '124100', 46631, 501)", (self.p.cid,))
+            db.execute("INSERT INTO native_campaign_pending VALUES(?, '124100', 46631, ?)",
+                       (self.p.cid, stack_limit + 1))
             db.execute("INSERT INTO native_campaign_pending VALUES(?, '111799', 65228, 1)", (self.p.cid,))
             with patch('native946_campaign.time', return_value=1000):
-                self.assertEqual(deliver(db, self.p.cid), (502, 0))
+                self.assertEqual(deliver(db, self.p.cid), (stack_limit + 2, 0))
             stacks = list(db.execute('SELECT amount FROM inventory WHERE character_id=? AND type=46631 ORDER BY slot', (self.p.cid,)))
-            self.assertEqual([row[0] for row in stacks], [1, 500, 1])
+            self.assertEqual([row[0] for row in stacks], [1, stack_limit, 1])
             expires = db.execute('SELECT e.expires FROM inventory i JOIN cosmetic_expiry e ON e.item_id=i.id '
                                  'WHERE i.character_id=? AND i.type=65228', (self.p.cid,)).fetchone()[0]
             self.assertEqual(expires, 1000 + 180 * 86400)
