@@ -7,7 +7,6 @@ from time import monotonic
 
 from native946_codec import packet, text_notice
 from native946_inventory_locks import require_unlocked
-from native946_mall_bags import pages
 from native946_trade import MAX_CASH
 
 NPC = (2047, 1279)
@@ -49,6 +48,8 @@ def tickets(db, cid):
 
 
 def price_slots(db, cid, *, item_id=None):
+    from native946_mall_bags import pages
+
     prices = cash_prices()
     inventory_pages = pages(db, cid)
     rows = db.execute('''SELECT i.id,i.type,i.page,coalesce(l.flag,0) locked,coalesce(e.expires,0) expires

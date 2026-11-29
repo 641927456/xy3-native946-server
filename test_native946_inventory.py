@@ -97,6 +97,37 @@ class InventoryTests(unittest.TestCase):
         items=NativeGrid();items.apply(reply)
         self.assertEqual(set(items.items),{iid for (page,_),iid in grid.grids.items() if page==8})
         grid.apply(reply);self.assert_grid(grid,p)
+
+    def test_rebirth_bag_can_open_move_split_and_reload_real_items(self):
+        from native946_mall_bags import pages
+        from native946_role_systems import save
+
+        g=self.game()
+        p=g.progression
+        self.assertEqual(self.send(g,801,9)[0],98)
+        self.assertEqual(self.send(g,803,8,1,9,24)[0],98)
+        with p.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=1 WHERE character_id=?',(p.cid,))
+
+        p.item_packets()
+        self.send(g,803,8,1,9,24)
+        self.send(g,805,1,9,1,2)
+        expected={(9,1):2,(9,24):3}
+        for game in (g,self.game()):
+            grid=NativeGrid()
+            grid.apply(self.send(game,801,9))
+            self.assertEqual({(i['page'],i['grid']):i['amount'] for i in grid.items.values()},expected)
+            self.assertEqual(self.send(game,801,10)[0],98)
+
+        with p.transaction() as db:
+            for rebirth,ascension,sanctification,jing,count in (
+                (2,0,0,0,3),(3,0,0,0,4),(2,1,0,0,4),(2,1,1,0,5),(2,1,1,1,6),
+            ):
+                db.execute('UPDATE cultivation_state SET rebirth=?,ascension=?,sanctification=? WHERE character_id=?',
+                           (rebirth,ascension,sanctification,p.cid))
+                save(db,p.cid,'jing',{'level':jing,'exp':0})
+                self.assertEqual(pages(db,p.cid),tuple(range(8,8+count)))
+
     def test_native_equipment_swap_and_unwear_keep_every_grid_entry(self):
         g=self.game();grid=NativeGrid();grid.apply(g.progression.item_packets())
         for args in [(8,4,1,3),(1,3,8,4),(8,3,1,1),(1,1,8,3)]:

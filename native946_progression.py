@@ -830,6 +830,7 @@ class Progression:
         from native946_hero_page import active_plan
         from native946_role_growth import talents
         from native946_shops import liuguang_balance
+        from native946_mall_bags import summon_limit
         with self.transaction(write=False) as db:
             if s is None:s=self.snapshot()
             qicon=current_portrait(db,self.cid);fashion=fashion_score(db,self.cid);fish_bags=capacity(db,self.cid);visual=appearance(db,self.cid);shape=visual['shape'];frame=current_frame(db,self.cid);point_plan=active_plan(db,self.cid)
@@ -837,6 +838,7 @@ class Progression:
             time_credit=liuguang_balance(db,self.cid)
             equip_score=equipped_total(db,self.cid,s,GEAR)
             summon_score=highest_score(db,self.cid)
+            guardian_capacity=summon_limit(db,self.cid)
         # The classic 3.0.945 notice adds four evaluation points per battle-secret level.
         # The native Battle Secret tab sends 3420/3421 and stores these levels in cultivated_skills.
         evaluate = 4 * sum(s['cultivation_levels'].values())
@@ -848,7 +850,8 @@ class Progression:
                 'SummonScore':summon_score,
                 'AccumulationFund':s['cultivation_state']['tongbao'], 'ZhenQi':zhenqi, 'TimeCredit':time_credit,
                 'Rei':s['cultivation_state']['rebirth'],'Fly':s['cultivation_state']['ascension'],
-                'Feng':s['cultivation_state']['sanctification'],'QIcon':qicon,'FashionScore':fashion,'Shape':shape,'IconFrame':frame,'ActPointScheme':point_plan,'TitleStyle':visual.get('title_style',0),
+                'Feng':s['cultivation_state']['sanctification'],'ExpandSummonRoom':guardian_capacity,
+                'QIcon':qicon,'FashionScore':fashion,'Shape':shape,'IconFrame':frame,'ActPointScheme':point_plan,'TitleStyle':visual.get('title_style',0),
                 **{'ExFishFrame'+str(i):fish_bags.get(6999+i,0) for i in range(1,5)}}
 
     def attribute_packets(self, s=None):

@@ -758,6 +758,13 @@ class CultivationQuestTests(unittest.TestCase):
                         reply = self.choose('complete')
                         if idx == len(chapter['nodes']) - 1 and key != '222374':
                             self.assertTrue(any(value.startswith(message_id(1590)) for value in reply))
+                            from native946_mall_bags import pages
+
+                            bag_count = 1 + expected[0] + expected[1] + expected[2]
+                            with self.p.transaction(write=False) as db:
+                                self.assertEqual(pages(db,self.p.cid),tuple(range(8,8+bag_count)))
+                            capacity = 5 + 3 * expected[0] + 4 * expected[1] + 3 * expected[2]
+                            self.assertIn(packet(695,['number','number'],[85,capacity]),reply)
                     xp += node['reward']['experience']
                     gold += node['reward']['gold']
                 saved = self.p.snapshot()

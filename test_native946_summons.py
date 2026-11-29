@@ -33,6 +33,30 @@ class SummonTests(unittest.TestCase):
         self.assertEqual(loaded.snapshot(),self.s.snapshot())
         self.assertEqual(loaded.active()['id'],sid)
 
+    def test_rebirth_increases_owned_guardian_capacity_and_reports_total(self):
+        from native946_progression import numbers
+
+        p=self.game.progression
+        for index in range(5):
+            self.s.acquire(3197,f'capacity:test:{index}')
+        self.assertEqual(self.s.carry_limit(),5)
+        with self.assertRaises(ValueError):
+            self.s.acquire(3197,'capacity:test:5')
+        with p.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=1 WHERE character_id=?',(p.cid,))
+        self.assertIn(numbers(695,85,8),self.game.sync_progression())
+        for index in range(5,8):
+            self.s.acquire(3197,f'capacity:test:{index}')
+        with self.assertRaises(ValueError):
+            self.s.acquire(3197,'capacity:test:8')
+        with p.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=2 WHERE character_id=?',(p.cid,))
+            db.execute("INSERT INTO cosmetic_features VALUES(?,'bag_summon',1,0)",(p.cid,))
+        loaded=Summons(Progression(self.path,'owner946',self.character['id']))
+        self.assertEqual(loaded.carry_limit(),12)
+        self.assertEqual(len(loaded.snapshot()),8)
+        self.assertIn(numbers(695,85,12),self.game.sync_progression())
+
     def test_native_list_inserts_stats_before_enabling_fight(self):
         from native946_codec import SCHEMAS
         from native946_guardian_equipment import equipment_page

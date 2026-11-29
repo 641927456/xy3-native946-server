@@ -3,27 +3,54 @@ from time import time,monotonic
 from native946_codec import packet
 from native946_codec import text_notice
 
+
+def _stage(db,cid):
+    from native946_role_growth import jing
+
+    row=db.execute('SELECT rebirth,ascension,sanctification FROM cultivation_state WHERE character_id=?',(cid,)).fetchone()
+    rebirth,ascension,sanctification=row or (0,0,0)
+    return rebirth,ascension,sanctification,jing(db,cid)['level']
+
+
+def _permanent_count(db,cid,key):
+    row=db.execute('SELECT value FROM cosmetic_features WHERE character_id=? AND key=?',(cid,key)).fetchone()
+    return min(3,max(0,row[0])) if row else 0
+
+
 def pages(db,cid,withdraw=False):
-    result=[8]
+    # HERO_D.get_item_count uses the character stage for normal pages 8–13.
+    rebirth,ascension,sanctification,jing=_stage(db,cid)
+    if jing>0:
+        count=6
+    elif sanctification>0:
+        count=5
+    elif ascension>0:
+        count=4
+    else:
+        count=1+rebirth
+    result=list(range(8,8+min(6,max(1,count))))
     row=db.execute("SELECT expires FROM cosmetic_features WHERE character_id=? AND key='bag_temp'",(cid,)).fetchone()
     if row and (withdraw or not row[0] or row[0]>time()):result.append(15)
-    row=db.execute("SELECT value FROM cosmetic_features WHERE character_id=? AND key='bag_item'",(cid,)).fetchone()
-    result.extend(range(16,16+min(3,row[0] if row else 0)))
+    result.extend(range(16,16+_permanent_count(db,cid,'bag_item')))
     return tuple(result)
 
 def summon_limit(db,cid):
-    row=db.execute("SELECT value FROM cosmetic_features WHERE character_id=? AND key='bag_summon'",(cid,)).fetchone()
-    return 6+min(3,row[0] if row else 0)
+    # Native stage capacity is capped at 20 before the three paid slots.
+    rebirth,ascension,sanctification,jing=_stage(db,cid)
+    base=min(20,5+3*rebirth+4*ascension+3*sanctification+2*int(jing>0))
+    return base+_permanent_count(db,cid,'bag_summon')
 
 class Bags:
     def __init__(self,game):self.g=game;self.p=game.progression
-    def sync(self):
+    def sync(self, *, guardian_capacity=False):
         with self.p.transaction(write=False) as db:
             temp=db.execute("SELECT expires FROM cosmetic_features WHERE character_id=? AND key='bag_temp'",(self.p.cid,)).fetchone()
-            row=db.execute("SELECT value FROM cosmetic_features WHERE character_id=? AND key='bag_item'",(self.p.cid,)).fetchone()
-            count=row[0] if row else 0;guardians=summon_limit(db,self.p.cid)-6
-        expiry=temp[0] if temp else 0;status=0 if not temp else 1 if not expiry or expiry>time() else 2
-        return tuple(packet(695,['number']*2,[attr,value]) for attr,value in [(46,status),(47,expiry),(79,count),(85,guardians)])+(packet(694,[],[]),)
+            expiry=temp[0] if temp else 0
+            status=0 if not temp else 1 if not expiry or expiry>time() else 2
+            values=[(46,status),(47,expiry),(79,_permanent_count(db,self.p.cid,'bag_item'))]
+            if guardian_capacity:
+                values.append((85,summon_limit(db,self.p.cid)))
+        return tuple(packet(695,['number']*2,[attr,value]) for attr,value in values)+(packet(694,[],[]),)
     def choose(self,item_id):
         self.g.dialog_actions=[dict(kind='mall_use',op='bag_expand',target=target,item_id=item_id) for target in (1,3)]
         return self.g.menu('请选择永久百纳袋的用途。每种最多扩充三次，确认成功后消耗一个百纳袋。',
@@ -52,4 +79,5 @@ class Bags:
             consume(db,row)
             db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0) ON CONFLICT(character_id,key) DO UPDATE SET value=excluded.value',(self.p.cid,key,count+1))
         self.g.cosmetic_extension=None
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.sync(),*self.g.summons.sync(),text_notice('百纳袋扩容成功。')))
+        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.sync(guardian_capacity=target==3),
+                                            *self.g.summons.sync(),text_notice('百纳袋扩容成功。')))
