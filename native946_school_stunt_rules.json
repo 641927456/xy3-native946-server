@@ -1,0 +1,12 @@
+{
+  "source": {
+    "cleanse_chance_basis_points": "本机规则。26 采用 946 挑战配置展示样例 91.56%。16、46 的 35% 沿用本机次生效果档位。",
+    "physical_hit": "946 文案给出 12000 熟练度门槛。增长和上限为本机规则，参考 946 挑战配置的 120% 展示值。",
+    "desperate_targets": "本机规则。基础目标数取 946 挑战配置的 3 个，每段低气血门槛为本机取值。",
+    "absorb_conversion": "3.0.774 公告确认力量关联和 35 个百分点上限。每点换算所需力量为本机取值。"
+  },
+  "cleanse_chance_basis_points": {"16": 3500, "26": 9156, "46": 3500},
+  "physical_hit": {"after_practice": 12000, "practice_per_per_mille": 60, "max_multiplier_per_mille": 1200},
+  "desperate_targets": {"base": 3, "hp_percent_lte": [50, 25]},
+  "absorb_conversion": {"strength_per_point": 5}
+}

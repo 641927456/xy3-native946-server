@@ -64,6 +64,61 @@ class BattleActionTests(unittest.TestCase):
         self.assertIsNone(self.g.battle)
         self.assertEqual(self.p.snapshot()['experience'],before['experience'])
 
+    def test_guardian_cast_rejects_silence_forbidden_and_hidden_target_at_input(self):
+        from native946_role_battle import solo_fighters
+
+        self.g.begin_battle()
+        solo_fighters(self.g)[self.sid].update(innate_skills=[dict(stunt_id=338)], mp=0, mpmax=1000)
+        for controls, forbidden, message in (({'jin_gu': 1}, {}, '无法施法'),
+                                             ({}, {'338': 1}, '飞雪无痕')):
+            with self.subTest(message=message):
+                guardian = solo_fighters(self.g)[self.sid]
+                guardian.update(controls=controls, role_forbidden=forbidden)
+                replies = self.call(2183, 9, 338, ENEMY_ID)
+                self.assertEqual(mid(replies[0]), 98)
+                self.assertIn(message, MessageReader(replies[0][1:]).string().decode('gb18030'))
+                self.assertFalse(self.g.battle['orders'])
+        fighters = solo_fighters(self.g)
+        guardian, enemy = fighters[self.sid], fighters[ENEMY_ID]
+        guardian['role_forbidden'].clear()
+        guardian['mp'], enemy['invisible'] = 1000, True
+        replies = self.call(2183, 9, 338, ENEMY_ID)
+        self.assertEqual(mid(replies[0]), 98)
+        self.assertFalse(self.g.battle['orders'])
+        solo_fighters(self.g)[self.sid]['innate_skills'].append(dict(stunt_id=4733))
+        self.call(2183, 9, 338, ENEMY_ID)
+        self.assertEqual(self.g.battle['orders'][self.sid]['target'], ENEMY_ID)
+
+    def test_invisible_units_cannot_submit_spells_but_can_defend(self):
+        from native946_role_battle import solo_fighters
+
+        self.g.begin_battle()
+        fighters = solo_fighters(self.g)
+        fighters[self.p.cid]['invisible'] = True
+        fighters[self.sid].update(invisible=True, innate_skills=[dict(stunt_id=338)], mp=1000, mpmax=1000)
+        for request, skill in ((2185, 6100), (2183, 338)):
+            replies = self.call(request, 9, skill, ENEMY_ID)
+            self.assertIn('隐身状态', MessageReader(replies[0][1:]).string().decode('gb18030'))
+            self.assertFalse(self.g.battle['orders'])
+        self.call(2178, 1)
+        self.call(2182, 1)
+        self.assertEqual(self.g.battle['phase'], 'drawing')
+
+    def test_native_mana_transfer_persists_the_same_amount_debited_and_restored(self):
+        from native946_role_battle import solo_fighters
+
+        self.g.begin_battle()
+        fighters = solo_fighters(self.g)
+        hero, guardian = fighters[self.p.cid], fighters[self.sid]
+        hero['mp'] = 0
+        guardian.update(mp=120, mpmax=max(120, guardian['mpmax']), innate_skills=[dict(stunt_id=321)])
+        self.call(2178, 1)
+        replies = self.call(2183, 9, 321, 0)
+        self.assertIn(numbers(2158, guardian['id'], 4, 0), replies)
+        self.assertIn(numbers(2164, hero['id'], 20, 2, 0), replies)
+        self.assertEqual(self.p.snapshot()['mp'], 20)
+        self.assertEqual(self.s.get(self.sid)['mp'], 0)
+
     def test_native_summon_list_schema_and_parallel_eligibility(self):
         second=self.clone_pet();third=self.clone_pet('健康不足')
         with self.p.transaction() as db:db.execute('UPDATE summons SET honesty=49 WHERE id=?',(third,))

@@ -103,6 +103,8 @@ def reload_modules():
     import native946_temp_inventory,native946_wilderness
     reload(native946_temp_inventory)
     reload(native946_wilderness)
+    import native946_sparring
+    reload(native946_sparring)
     reload(native946_campaign)
     import native946_archive_versions, native946_world, native946_timed_npcs, native946_npc_services
     import native946_dungeons, native946_dungeon_routes

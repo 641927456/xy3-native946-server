@@ -50,6 +50,8 @@ def target_side(rule):
 
 
 def validate_target(actor,target,fighters,rule):
+    from native946_innate_effects import has as has_innate
+
     if not target:return
     selected=fighters.get(target)
     side=target_side(rule)
@@ -60,7 +62,9 @@ def validate_target(actor,target,fighters,rule):
         raise ValueError('请选择符合该特技要求的目标。')
     if selected['hp']<=0 and not ((rule.get('revive') or rule.get('revive_heal')) and ally):
         raise ValueError('请选择仍在场的战斗目标。')
-    if rule.get('transfer_hp') and selected['id']==actor['id']:
+    if not ally and selected.get('invisible') and not (actor.get('role_reveal') or has_innate(actor, 4733)):
+        raise ValueError('目标当前处于隐身状态。')
+    if (rule.get('transfer_hp') or rule.get('transfer_mana')) and selected['id']==actor['id']:
         raise ValueError('请选择其他友方单位。')
 
 def combat_skills(pet):

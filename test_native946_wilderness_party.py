@@ -579,6 +579,41 @@ class WildernessPartyTests(unittest.TestCase):
         self.call(self.a,2182,1)
         self.assertEqual(battle.state['orders'][pet['id']]['kind'],'defend')
 
+    def test_default_spell_skips_hidden_enemy_and_guardian_silence_keeps_input_open(self):
+        battle = self.battle(pet=True)
+        cid = self.a.character['id']
+        pet = battle.current_pet(cid)
+        hidden, visible = battle.enemies()[:2]
+        hidden['invisible'] = True
+        pet.update(mp=0, innate_skills=[dict(stunt_id=338)], controls={'jin_gu': 1})
+
+        self.call(self.a, 2185, 9, 6100, 0)
+        self.assertEqual(battle.state['orders'][cid]['target'], visible['id'])
+        replies = self.call(self.a, 2183, 9, 338, visible['id'])
+        self.assertEqual([mid(reply) for reply in replies], [98, 5349, 2151, 2703, 2139])
+        self.assertIn('无法施法', MessageReader(replies[0][1:]).string().decode('gb18030'))
+        self.assertNotIn(pet['id'], battle.state['orders'])
+
+    def test_queued_player_spells_do_not_fire_after_the_casters_become_invisible(self):
+        battle = self.battle(pet=True)
+        cid = self.a.character['id']
+        hero = battle.state['fighters'][cid]
+        pet = battle.current_pet(cid)
+        target = battle.enemies()[0]['id']
+        pet.update(mp=1000, mpmax=1000, innate_skills=[dict(stunt_id=338)])
+        self.call(self.a, 2185, 9, 6100, target)
+        self.call(self.a, 2183, 9, 338, target)
+        self.assertEqual(battle.state['orders'][cid]['skill_id'], 6100)
+        self.assertEqual(battle.state['orders'][pet['id']]['guardian_skill'], 338)
+        before = (hero['mp'], pet['mp'])
+        hero['invisible'] = pet['invisible'] = True
+        self.call(self.b, 2178, 1)
+        self.call(self.b, 2182, 1)
+        self.assertEqual(battle.state['phase'], 'drawing')
+        self.assertEqual((hero['mp'], pet['mp']), before)
+        self.assertFalse(any(mid(reply) == 2157 and MessageReader(reply[3:]).integer() in (cid, pet['id'])
+                             for reply in self.svc.drain(self.a)))
+
     def test_rejected_dead_target_reopens_hero_until_original_deadline(self):
         battle=self.battle();dead,alive=battle.enemies()[:2]
         dead['hp']=0;cid=self.a.character['id']

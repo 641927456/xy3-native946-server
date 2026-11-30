@@ -208,13 +208,22 @@ def end_round(runtime):
         if target.get('kind')=='shadow' or target.get('role_lineup_index')!=23 or target['hp']>0 or target.get('removed') or target.get('role_death_round')!=runtime.round:continue
         if runtime.rng.randrange(1000)>=min(500,target.get('role_lineup_level',0)*50):continue
         if target.get('no_revive_until',0)>=runtime.round:continue
-        from native946_role_battle import STATUS,BUFF_STATUS,SHIELD_STATUS
+        from native946_role_battle import STATUS, BUFF_STATUS, SHIELD_STATUS, buff_status
         for key in list(target['controls']):
             if key in STATUS:runtime.out.append(packet(2138,['number']*2,[target['id'],STATUS[key]]))
-        for b in target['role_buffs']:target[b['key']]=target.get(b['key'],0)-b['amount']
-        for sid in set((*BUFF_STATUS.values(),*SHIELD_STATUS.values(),106,167)):runtime.out.append(packet(2138,['number']*2,[target['id'],sid]))
+        icons = {*BUFF_STATUS.values(), *SHIELD_STATUS.values(), 106, 167}
+        for b in target['role_buffs']:
+            target[b['key']] = target.get(b['key'], 0) - b['amount']
+            if icon := buff_status(b):
+                icons.add(icon)
+        for sid in sorted(icons):
+            runtime.out.append(packet(2138, ['number'] * 2, [target['id'], sid]))
         target['controls'].clear();target['role_buffs'].clear();target['role_shields'].clear();target['role_dots']=[];target.pop('role_gushu',None)
-        for key in ('role_control_info','role_forbidden','role_no_item_until','role_no_summon_until','role_poison_icon'):target.pop(key,None)
+        for key in ('role_control_info','role_no_item_until','role_no_summon_until','role_poison_icon'):target.pop(key,None)
+        # Clear the seal now but keep its ID until the round's cooldown sync.
+        forbidden = target.get('role_forbidden', {})
+        for skill in forbidden:
+            forbidden[skill] = runtime.round - 1
         runtime.clear_invisibility(target)
         target['hp_limit']=min(target.get('hp_limit',target['hpmax']),target['hpmax']);target['mp']=min(target['mp'],target['mpmax'])
         runtime.revive(target,target,max(1,target['hpmax']//4))

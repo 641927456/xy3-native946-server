@@ -24,6 +24,7 @@ from native946_spell_preview import (
 )
 DATA=json.loads(Path(__file__).with_name('native946_role_combat_data.json').read_text('utf8'))
 RULE=DATA['local_rules'];WIRE_VERSION=25
+STUNT_RULES = json.loads(Path(__file__).with_name('native946_school_stunt_rules.json').read_text('utf8'))
 GUARDIAN_PASSIVE_WIRE_VERSION=4
 PRESENTATION_WIRE_VERSION=4
 MEDICINE_WIRE_VERSION=1
@@ -36,11 +37,11 @@ SPELL_LOCK_TARGETS = 2
 SPELL_LOCK_ROUNDS = 2
 SPELL_LOCK_COOLDOWN = 3
 STUNT_ROUNDS = RULE['default_duration']
+STUNT_ELEMENT_POWER = 200
 CONTROL_ROUNDS = 2
 SECONDARY_PROC_RATE = 350
 STICK_SEAL_DAMAGE = 10000
 STICK_SEAL_RATE = 300
-ABSORB_CONVERSION_PERCENT = 50
 ABSORB_CONVERSION_LIMIT = 350  # Classic 3.0.774 limits reduction to 35 percentage points.
 ABSORB_HEAL_REDUCTION = 250
 ENDURE_ROUNDS = 3
@@ -59,6 +60,7 @@ SHIELD_STATUS={'control_poison':245,'control_sleep':246,'element':191,'physical'
 BUFF_STATUS={'initiative':195,'role_reveal':218,'role_reflect':30,'role_heal_reduce':174,'hpmax':248,
              'race_fabao_slash':365,'race_fabao_spell_reduction':366,'race_fabao_physical_reduction':367,
              'race_fabao_physical':368,'race_fabao_spell':369,'race_fabao_seal_immunity':370}
+HEYU_YINZHEN_STATUS = 4203
 GROUP_CHILD={'wind':(705,706),'water':(707,708),'fire':(709,710),'thunder':(711,712),'shock':(713,714),'disorder':(725,726),'seal':(727,728),'poison':(729,730),'faint':(731,732)}
 ADVANCED={i:i-12 for i in range(757,769)}
 FRIENDLY=('heal','cleanse','attack_buff','guard_buff','speed_buff','hunyuan','time_buff','endure_buff','shadow','element_buff','reflect_buff','lamp')
@@ -196,6 +198,11 @@ def base_spell_targets(actor, meta):
     if meta['cast_id']==86:
         # The original skill limits the mixed-disorder targets to 1–3.
         return 3
+    if meta['cast_id'] == 116:
+        rule = STUNT_RULES['desperate_targets']
+        hpmax = max(1, actor.get('hpmax', 1))
+        hp = actor.get('hp', hpmax)
+        return rule['base'] + sum(hp * 100 <= hpmax * threshold for threshold in rule['hp_percent_lte'])
     count=school_target_count(actor,meta['cast_id']) or meta.get('target_count')
     if count is not None:
         return count
@@ -237,8 +244,22 @@ def desperate_damage(actor):
     return max(1,(actor['mpmax']//4+(actor['hpmax']-actor['hp'])//3)*1000//max(1000,1000+actor.get('speed',0)))
 
 
-def physical_spell_scale(meta):
-    return 1000+meta['tier']*100
+def physical_spell_scale(meta, practice=0):
+    # Keep the local base multiplier and apply the proficiency contribution
+    # from the reference server's active school PvE skill formula.
+    growth = max(0, practice) if meta['cast_id'] in (36, 106) else 0
+    return 100_000 + meta['tier'] * 10_000 + growth
+
+
+def physical_stunt_hit_multiplier(actor, skill):
+    rule = STUNT_RULES['physical_hit']
+    extra_practice = max(0, familiarity(actor, skill) - rule['after_practice'])
+    return min(rule['max_multiplier_per_mille'], 1000 + extra_practice // rule['practice_per_per_mille'])
+
+
+def absorb_conversion(actor, absorption):
+    points = max(0, actor.get('strength', 0)) // STUNT_RULES['absorb_conversion']['strength_per_point']
+    return min(max(0, absorption), ABSORB_CONVERSION_LIMIT, points)
 
 
 def shock_rate(actor, target, boost):
@@ -505,15 +526,55 @@ def input_status_packets(fighters,round):
         if not f.get('removed'):packets.extend(expired)
     return tuple(packets)
 
+def buff_status(buff):
+    if not buff.get('status', True):
+        return None
+    key = buff['key']
+    if buff.get('source') == 56 and key in ('role_element_power', 'role_guardian_element_power'):
+        return HEYU_YINZHEN_STATUS
+    return BUFF_STATUS.get(key)
+
+
 def control_status_packets(f,round):
     if f.get('removed') or f.get('kind')=='shadow' and f['hp']<=0:return ()
     from native946_innate_effects import soul_statuses
     statuses={STATUS[key] for key,until in f.get('controls',{}).items() if key in STATUS and until>=round}
     statuses.update(soul_statuses(f))
-    statuses.update(BUFF_STATUS[b['key']] for b in f.get('role_buffs',())
-                    if b['key'] in BUFF_STATUS and b['key'].startswith('race_fabao_') and b['until']>=round)
+    for buff in f.get('role_buffs', ()):
+        if buff['until'] < round:
+            continue
+        icon = buff_status(buff)
+        if icon and (icon == HEYU_YINZHEN_STATUS or buff['key'].startswith('race_fabao_')):
+            statuses.add(icon)
     if f.get('invisible'):statuses.add(45)
     return tuple(nums(2130,f['id'],status,0) for status in sorted(statuses))
+
+
+def skill_cooldown_packet(fighter, completed_round):
+    kind = fighter.get('kind')
+    if kind not in ('hero', 'pet') or fighter.get('removed'):
+        return None
+
+    cooldowns = fighter.get('role_cooldowns', {})
+    if kind == 'hero':
+        remaining = {1710: max(0, cooldowns.get('shadow', 0) - completed_round)}
+        remaining.update({int(key[6:]): max(0, expiry - completed_round)
+                          for key, expiry in cooldowns.items() if key.startswith('skill:')})
+    else:
+        from native946_guardian_innate import CANSHENG_YIJIU
+        from native946_innate_effects import DUOMU
+        remaining = {skill: max(0, cooldowns[key] - completed_round - 1)
+                     for skill in (CANSHENG_YIJIU, DUOMU) if (key := f'skill:{skill}') in cooldowns}
+
+    # Send zero for an expired or removed seal before discarding its skill ID.
+    for key, until in fighter.get('role_forbidden', {}).items():
+        skill = int(key)
+        remaining[skill] = max(remaining.get(skill, 0), until - completed_round)
+    if remaining:
+        return packet(2168, ['number', ('array', 'number'), ('array', 'number')],
+                      [fighter['id'], list(remaining), list(remaining.values())])
+    return None
+
 
 class Runtime:
     def __init__(self,fighters,games,round,rng,state):
@@ -656,6 +717,9 @@ class Runtime:
             self.end()
         callbacks,self._guardian_reactions=self._guardian_reactions,[]
         for callback,args in callbacks:callback(self,*args)
+        after_action = getattr(getattr(self, 'battle', None), 'after_action', None)
+        if after_action:
+            after_action(self)
     def guardian_deaths(self):
         pending=self.__dict__.pop('_guardian_deaths',[])
         for attacker,victim,events,active,preserve_numbers in pending:
@@ -717,16 +781,19 @@ class Runtime:
         previous=next((v for v in f['role_buffs'] if v['key']==key and v['source']==source),None)
         if previous:
             f[key]=f.get(key,0)-previous['amount'];f['role_buffs'].remove(previous)
-        f['role_buffs'].append(dict(key=key,amount=int(amount),until=until,source=source,locked=int(locked),status=status));f[key]=f.get(key,0)+int(amount)
-        if status and amount and key in BUFF_STATUS:self.out.append(nums(2130,f['id'],BUFF_STATUS[key],0))
+        entry = dict(key=key, amount=int(amount), until=until, source=source, locked=int(locked), status=status)
+        f['role_buffs'].append(entry)
+        f[key] = f.get(key, 0) + entry['amount']
+        if amount and (icon := buff_status(entry)):
+            self.out.append(nums(2130, f['id'], icon, 0))
     def remove_buffs(self,f,match,*,include_locked=False):
         for buff in list(f['role_buffs']):
             if not match(buff) or (buff.get('locked') and not include_locked):continue
             key=buff['key']
             f[key]-=buff['amount'];f['role_buffs'].remove(buff)
-            if (key in BUFF_STATUS and buff.get('status',True)
-                    and not any(b['key']==key and b.get('status',True) for b in f['role_buffs'])):
-                self.out.append(nums(2138,f['id'],BUFF_STATUS[key]))
+            icon = buff_status(buff)
+            if icon and not any(buff_status(other) == icon for other in f['role_buffs']):
+                self.out.append(nums(2138, f['id'], icon))
     def buff_value(self,f,key):return sum(b['amount'] for b in f['role_buffs'] if b['key']==key)
     def shield(self,t,family):
         family={'disorder':'control_poison','poison':'control_poison','seal':'control_sleep','faint':'control_sleep'}.get(family,family)
@@ -754,6 +821,12 @@ class Runtime:
         if 'poison' in keys and not any(v['kind']=='poison' for v in t.get('role_dots',[])):self.out.append(nums(2138,t['id'],106))
         if 'gushu' in keys and t.pop('role_gushu',None):cleared=True;self.out.append(nums(2138,t['id'],167))
         return cleared
+
+    def cleanse_from_school_stunt(self, actor, target, skill, condition):
+        chance = STUNT_RULES['cleanse_chance_basis_points'][str(skill)]
+        if target['controls'].get(condition, 0) >= self.round and self.rng.randrange(10_000) < chance:
+            self.cleanse(actor, target, (condition,))
+
     def revive(self,a,t,hp,mp=0):
         from native946_innate_effects import has as has_innate
         if t['hp']>0 or t.get('no_revive_until',0)>=self.round or has_innate(t,4736):return False
@@ -789,7 +862,6 @@ class Runtime:
         amount=max(0,amount*factor//1000);amount=amount*max(0,1000-t.get('role_heal_reduce',0))//1000
         if self.child_proc(a,771) and t['hp']*10<t['hpmax']*3:amount*=2
         if max_recovery is not None:amount=min(amount,max_recovery)
-        if restore_limit:t['hp_limit']=min(t['hpmax'],t.get('hp_limit',t['hpmax'])+restore_limit)
         # A water hit can lower the healing ceiling below current HP.
         recovery = min(amount, max(0, t.get('hp_limit', t['hpmax']) - before))
         t['hp'] = before + recovery
@@ -953,6 +1025,8 @@ class Runtime:
             if damage_cap is not None:amount=min(amount,damage_cap)
             return self.apply_damage(a,t,amount,family,breaker if breaks else 0,
                                      active=active,preserve_numbers=preserve_numbers)
+        if family in ELEMENTS and a.get('kind') == 'pet':
+            amount = amount * (1000 + a.get('role_guardian_element_power', 0)) // 1000
         from native946_innate_effects import before_damage as innate_before_damage
         from native946_guardian_reactions import before_damage as reaction_before_damage
         amount=innate_before_damage(self,a,t,amount,family)
@@ -1022,6 +1096,8 @@ class Runtime:
         if t.get('role_luohan') and family in (*ELEMENTS,'shock','poison'):amount=amount*7//10
         amount=amount*max(0,1000-t.get('role_all_reduction',0))//1000
         amount=max(minimum,amount)
+        if family == 'desperate':
+            amount = max(0, amount - max(0, value(t, 'ReTianya')))
         if level(t,7213):
             available=max(0,t['mp']-t['mpmax']//5);absorbed=min(available,amount*min(500,level(t,7213)*20)//1000);t['mp']-=absorbed;amount-=absorbed
             if absorbed:amount=amount*(10000-defense.get(285,0))//10000
@@ -1236,6 +1312,8 @@ class Runtime:
                     else:self.buff(t,key,max(1,t[key]//10),1,skill)
                     self.bars(t)
                 self.end()
+        # The persistent essence charge has not been confirmed for sparring.
+        if self.state.get('sparring'):return
         enemies=self.enemies(a)
         for base,artifact,kind in ((755,'绝情鞭','entangle'),(756,'金箍儿','jin_gu')):
             if not enemies or not a.get('role_artifacts',{}).get(artifact) or a['role_cooldowns'].get(str(base),0)>self.round:continue
@@ -1321,7 +1399,7 @@ class Runtime:
         for key in ('seal','faint','wenxin','soul_seal'):
             if a['controls'].get(key,0)>=self.round:return True
         return bool(casting and a['controls'].get('jin_gu',0)>=self.round)
-    def targets(self,a,meta,target_id):
+    def targets(self,a,meta,target_id,*,child_skill=0):
         friendly=meta['family'] in FRIENDLY
         selected_target=self.fighters.get(target_id)
         if meta['family']=='cleanse' and selected_target:friendly=selected_target['camp']==a['camp']
@@ -1337,11 +1415,7 @@ class Runtime:
         if meta['family']=='shadow':return [a],1
         if meta['family']=='lamp':return [a],1
         if friendly and not any(t['id']==target_id for t in candidates):target_id=a['id']
-        count = base_spell_targets(a,meta)
-        skill=0
-        if meta['group']:
-            skill=self.child_proc(a,*GROUP_CHILD.get(meta['family'],()))
-            if skill:count+=1
+        count = base_spell_targets(a,meta) + bool(child_skill)
         family=meta['family'];sid=meta['cast_id']
         if sid==36 and level(a,7021):count+=1
         if sid==74 and level(a,7233):count+=1
@@ -1353,7 +1427,6 @@ class Runtime:
         if sid==1708:count+=a.get('role_stick',0)
         if meta['tier']==1 and meta['group']:count=max(3,count)
         selected=sorted(candidates,key=lambda t:(t['id']!=target_id,t['hp']>0 if family=='heal' else 0,t['id']))[:min(10,count)]
-        if skill and selected:self.group(a,selected,skill,True);self.end()
         return selected,count
     def action_gushu(self,a,casting):
         effect=a.get('role_gushu')
@@ -1390,7 +1463,7 @@ class Runtime:
             from native946_training import WULI_BASE_DAMAGE, wuli_damage
             if sid in WULI_BASE_DAMAGE:
                 base=wuli_damage(sid,practice,a['attack'],a.get('level',1),max(0,defense))
-            else:base=max(1,a['attack']*physical_spell_scale(meta)//1000-defense)
+            else:base=max(1,a['attack']*physical_spell_scale(meta, practice)//100_000-defense)
             if family=='pierce':base=base*(1000+level(a,7311)*10*(t.get('kind') in ('pet','enemy')))//1000
             if family=='wuli':base=base*(1000+level(a,7441)*a.get('role_attack_buff',0)//1000)//1000
         elif family in ELEMENTS:
@@ -1524,7 +1597,8 @@ class Runtime:
         if a['role_cooldowns'].get('skill:'+str(sid),0)>self.round:return
         if sid==1710 and a['role_cooldowns'].get('shadow',0)>self.round:return
         if a.get('role_forbidden',{}).get(str(sid),0)>=self.round:return
-        targets,nominal=self.targets(a,meta,target_id)
+        child_skill = self.child_proc(a, *GROUP_CHILD.get(meta['family'], ())) if meta['group'] else 0
+        targets,nominal=self.targets(a,meta,target_id,child_skill=child_skill)
         if not targets:return
         family=meta['family'];mana=mana_cost(a,meta);free=self.child_proc(a,775)
         feng_power = spell_feng_power(a,sid)
@@ -1541,9 +1615,13 @@ class Runtime:
                 if not grade:
                     return
             else:
+                if self.state.get('sparring'):return
                 from native946_role_artifacts import spend
                 try:spend(self.db,a.get('owner',a['id']),sid)
                 except ValueError:return
+        if child_skill:
+            self.group(a, targets, child_skill, child=True)
+            self.end()
         if not free:a['mp']-=mana
         elif a.get('role_child'):self.group(a,[a],free,True);self.end()
         if anger_cost:a['role_anger']-=anger_cost
@@ -1576,7 +1654,18 @@ class Runtime:
         has_secondary_element = sid in (6016, 6018, 6020, 6022, 6032, 6034)
         strikes = 2 if sid in (4552, 4554) else 1
         for turn in range(repeats):
+            if a['hp'] <= 0 or a.get('removed'):
+                break
+            if turn and sid == 36 and a['kind'] == 'hero':
+                live_targets = [target for target in targets if target is not blocked_target and target['hp'] > 0]
+                if not live_targets:
+                    break
+                # Play another strike without settling reactions until the cast ends.
+                self.out.append(nums(2126, 2))
+                self.group(a, live_targets, sid)
             for i,t in enumerate(targets):
+                if sid in (36, 1706) and (a['hp'] <= 0 or a.get('removed')):
+                    break
                 if t is blocked_target:
                     continue
                 if sid==1708 and turn and i:continue
@@ -1594,6 +1683,8 @@ class Runtime:
                     if sid in (6008,6028) and self.rng.randrange(1000)<SECONDARY_PROC_RATE:self.buff(t,'role_mp_drain',max(1,t['mpmax']//20),STUNT_ROUNDS,sid)
                     continue
                 if family=='heal':
+                    if sid in (16, 46):
+                        self.cleanse_from_school_stunt(a, t, sid, 'no_mana' if sid == 16 else 'no_heal')
                     base=stunt_heal_base(a)
                     if sid==16:base+=a['role_spring_mana']
                     if sid in HEALING:
@@ -1620,8 +1711,7 @@ class Runtime:
                             self.heal(a, t, value(a, 'AddXiaorongRate') * (30 if rank >= 10 else rank))
                             t.pop('role_gushu',None)
                         else:
-                            for b in list(t['role_buffs']):
-                                if not b['locked'] and b['amount']>0:t[b['key']]-=b['amount'];t['role_buffs'].remove(b)
+                            self.remove_buffs(t, lambda b: b['amount'] > 0)
                         if sid==6112:self.buff(t,'role_medicine_percent',250 if t['camp']==a['camp'] else -250,3,sid)
                     else:self.out.append(nums(2144,t['id']))
                     continue
@@ -1647,7 +1737,9 @@ class Runtime:
                         self.buff(t,'initiative',(100+a.get('level',1))*(1000+value(a,'RoleLineupSpeedBuff')+feng_power)//1000,duration,sid)
                         if sid==6010:self.buff(t,'role_hp_regen',100+a.get('level',1)*2,duration,sid)
                     elif family=='time_buff':self.apply_liuguang(a, t, duration)
-                    elif family=='element_buff':self.buff(t,'role_element_power',200,duration,sid)
+                    elif family=='element_buff':
+                        key = 'role_guardian_element_power' if t['kind'] == 'pet' else 'role_element_power'
+                        self.buff(t, key, STUNT_ELEMENT_POWER, duration, sid)
                     elif family=='hunyuan':
                         scale = hunyuan_power(a)
                         self.buff(t,'role_element_power',scale,duration,sid)
@@ -1668,9 +1760,11 @@ class Runtime:
                     continue
                 if family=='shadow':self.shadow(a);continue
                 if family=='spell_lock':
-                    last=t.get('role_last_spell')
+                    last = t.get('role_last_spell')
                     if last and self.rng.randrange(1000) < spell_lock_chance(a):
-                        t.setdefault('role_forbidden',{})[str(last)] = self.round + SPELL_LOCK_ROUNDS
+                        t.setdefault('role_forbidden', {})[str(last)] = self.round + SPELL_LOCK_ROUNDS
+                    else:
+                        self.out.append(nums(2144, t['id']))
                     continue
                 if family=='resist_break':
                     for key in ('ReDisorder','ReSeal','ReFaint',*('Re'+k.title() for k in ELEMENTS)):self.buff(t,key,-200,3,sid)
@@ -1680,7 +1774,7 @@ class Runtime:
                     # Reapplying the same debuff replaces it using its unmodified input.
                     prior=sum(b['amount'] for b in t['role_buffs'] if b['key']==key and b['source']==sid)
                     absorb=max(0,value(t,key)-prior)
-                    reduction=min(ABSORB_CONVERSION_LIMIT,absorb*ABSORB_CONVERSION_PERCENT//100)
+                    reduction=absorb_conversion(a,absorb)
                     self.buff(t,key,-reduction,STUNT_ROUNDS,sid)
                     self.buff(t,'defense',reduction*2,STUNT_ROUNDS,sid)
                     self.buff(t,'role_heal_reduce',ABSORB_HEAL_REDUCTION,STUNT_ROUNDS,sid)
@@ -1712,9 +1806,15 @@ class Runtime:
                     chance=min(990,max(0,750+value(a,'AddPoison')+value(a,'RoleLineupPoisonHit')+value(a,'EquipPoisonHit')-resistance))
                     chance=chance*max(0,1000-value(t,'RoleLineupControlResist'))//1000
                     if self.rng.randrange(1000)>=chance:self.out.append(nums(2144,t['id']));continue
+                if sid in (36, 106):
+                    from native946_book_combat import hit_chance
+                    chance = min(10_000, int(hit_chance(a, t) * physical_stunt_hit_multiplier(a, sid) / 10))
+                    if self.rng.randrange(10_000) >= chance:
+                        self.out.append(nums(2144,t['id']))
+                        continue
                 damage=self.base_damage(a,t,meta)
                 if family=='desperate':damage=desperate_damage(a)
-                if family=='dispel_strike':self.cleanse(a,t,('disorder',))
+                if family=='dispel_strike':self.cleanse_from_school_stunt(a,t,sid,'disorder')
                 if meta['group'] and len(targets)<nominal:damage=damage*(1000+(nominal-len(targets))*level(a,7232)*5)//1000
                 if i==1 and sid in (36,74) and nominal>1:
                     talent=7021 if sid==36 else 7233
@@ -1729,7 +1829,7 @@ class Runtime:
                 for strike in range(strikes):
                     actual += self.damage(a, t, damage, family, primary=primary and not turn and not strike,
                                           preserve_numbers=preserve_numbers)
-                if sid==36 and a.get('race_fabao_slash') and t['hp']>0:
+                if sid == 36 and a.get('race_fabao_slash') and t['hp'] > 0 and a['hp'] > 0 and not a.get('removed'):
                     self.damage(a, t, damage*a['race_fabao_slash']//1000, family, primary=False, preserve_numbers=True)
                 if (sid==1706 or sid==1708 and turn) and actual and self.rng.randrange(1000)<(STICK_SEAL_RATE//2 if actual<STICK_SEAL_DAMAGE else STICK_SEAL_RATE):t['controls']['soul_seal']=max(t['controls'].get('soul_seal',0),self.round+2);self.out.append(nums(2130,t['id'],198,0))
                 if has_secondary_element and t['hp']>0 and self.rng.randrange(1000)<SECONDARY_PROC_RATE:
@@ -1787,22 +1887,20 @@ class Runtime:
             if a.get('kind')=='hero' and a['hp']>0 and 1710 in a.get('skills',{}) and self.proc(a,7505) and a['role_cooldowns'].get('shadow',0)<=self.round:
                 self.cast(a,1710,a['id'])
         for a in self.fighters.values():
-            if a.get('kind')=='pet':
+            if update := skill_cooldown_packet(a, self.round):
+                self.out.append(update)
+            forbidden = a.get('role_forbidden', {})
+            for key, until in tuple(forbidden.items()):
+                if until <= self.round:
+                    del forbidden[key]
+            if a.get('kind') == 'pet':
                 from native946_guardian_innate import CANSHENG_YIJIU
                 from native946_innate_effects import DUOMU
-                cooldowns=a['role_cooldowns']
+                cooldowns = a['role_cooldowns']
                 for skill in (CANSHENG_YIJIU, DUOMU):
                     key = f'skill:{skill}'
-                    if key not in cooldowns:
-                        continue
-                    remaining=max(0,cooldowns[key]-self.round-1)
-                    self.out.append(packet(2168,['number',('array','number'),('array','number')],[a['id'],[skill],[remaining]]))
-                    if not remaining:del cooldowns[key]
-                continue
-            if a.get('kind')!='hero':continue
-            cds={1710:a['role_cooldowns'].get('shadow',0)}
-            cds.update({int(k.split(':')[1]):v for k,v in a['role_cooldowns'].items() if k.startswith('skill:')})
-            self.out.append(packet(2168,['number',('array','number'),('array','number')],[a['id'],list(cds),[max(0,t-self.round) for t in cds.values()]]))
+                    if key in cooldowns and cooldowns[key] <= self.round + 1:
+                        del cooldowns[key]
 
     def guardian_cast(self,game,a,target_id,skill):
         self.cast_guardian_skill(game,a,target_id,skill)
@@ -1829,6 +1927,7 @@ class Runtime:
             target_id = source['id']
         targets = sorted(enemies, key=lambda t: (t['id'] != target_id, t['id']))[:v['targets']]
         if not targets:return
+        a['role_last_spell'] = skill
         soul_cast(self,a)
         a['mp']-=v['mana']
         self.bars(a)
@@ -1845,13 +1944,15 @@ class Runtime:
         repeat=skill==339 and self.rng.randrange(1000)<v['proc_per_mille']
         from native946_innate_effects import echo_spell,ECHO_DAMAGE_PER_MILLE,roll_fire_critical,ordinary_fire_critical_damage
         normal_passes=1+int(repeat)
+        affected = [target for target in targets if target is not source]
         for n in range(normal_passes+1):
-            live=[t for t in targets if t['hp']>0 and not t.get('removed')]
+            live=[t for t in (affected if n else targets) if t['hp']>0 and not t.get('removed')]
             if not live:break
             echo=n==normal_passes
             if echo and not echo_spell(self,a,skill):break
             self.group(a,live,skill)
             for i,t in enumerate(live):
+                if self.misdirection_blocks(a, t):continue
                 amount=v['damage']*(GR['multi_percent'] if len(targets)>1 else 100)//100
                 amount=max(1,amount-value(t,RESIST[v['element']]))
                 if skill==338 and not echo and roll_fire_critical(t,v['proc_per_mille'],self.rng):
@@ -1862,7 +1963,7 @@ class Runtime:
                 if echo:amount=amount*ECHO_DAMAGE_PER_MILLE//1000
                 self.damage(a, t, amount, v['element'], primary=not i and not n, preserve_numbers=skill == 339 or echo)
             self.bars(a);self.end()
-        self.apply_jade_spell_debuff(a,targets)
+        self.apply_jade_spell_debuff(a,affected)
         xinyi_follow_up(self,a,target_id)
     def item(self,game,a,order,db):
         from native946_inventory_features import consume
@@ -2021,6 +2122,15 @@ class InsufficientHeroMana(ValueError):
         super().__init__('法力不足。')
 
 
+def validate_spell_status(actor, skill, round_number):
+    if actor.get('invisible'):
+        raise ValueError('隐身状态下不能施放主动技能。')
+    if actor.get('role_forbidden', {}).get(str(skill), 0) >= round_number:
+        raise ValueError('该技能暂时被飞雪无痕封锁。')
+    if actor.get('controls', {}).get('jin_gu', 0) >= round_number:
+        raise ValueError('当前处于无法施法状态。')
+
+
 def validate_order(actor,sid,target,fighters):
     meta=owned_profile(actor,sid)
     if actor.get('role_anger', RULE['anger_start'] if actor.get('kind') == 'hero' else 0) < meta['anger']:raise ValueError('战意不足。')
@@ -2033,8 +2143,7 @@ def validate_order(actor,sid,target,fighters):
     t=fighters[target];friendly=meta['family'] in FRIENDLY
     if actor.get('role_cooldowns',{}).get('skill:'+str(sid),0)>actor.get('role_round',1):raise ValueError('该技能尚在冷却中。')
     if sid==1710 and actor.get('role_cooldowns',{}).get('shadow',0)>actor.get('role_round',1):raise ValueError('圣心魔影尚在冷却中。')
-    if actor.get('role_forbidden',{}).get(str(sid),0)>=actor.get('role_round',1):raise ValueError('该技能暂时被飞雪无痕封锁。')
-    if actor.get('controls',{}).get('jin_gu',0)>=actor.get('role_round',1):raise ValueError('当前处于无法施法状态。')
+    validate_spell_status(actor, sid, actor.get('role_round', 1))
     if t.get('invisible') and t['camp']!=actor['camp'] and not actor.get('role_reveal'):raise ValueError('目标当前处于隐身状态。')
     if meta['family']=='spell_lock' and not (t.get('owner') and t['camp']!=actor['camp']):raise ValueError('飞雪无痕只能用于与玩家的对战。')
     if friendly and t['camp']!=actor['camp'] and meta['family']!='cleanse':raise ValueError('请选择己方目标。')
@@ -2146,6 +2255,7 @@ def play_round(runtime,orders,db,*,battle=None):
                 for joined in runtime.fighters.values():runtime.prepare(joined)
             continue
         if order['kind']=='medicine':runtime.item(game,a,order,db);continue
+        if a.get('invisible') and (order.get('guardian_skill') or order.get('skill_id')):continue
         if skill:=order.get('guardian_skill'):
             from native946_guardian_magic import InsufficientGuardianMana
             try:runtime.guardian_cast(game,a,order.get('target',0),skill)
@@ -2200,7 +2310,7 @@ def resolve_shared(battle,*,input_previews=None):
         for cid,g in battle.games.items():
             actor=state['fighters'][cid]
             if 'role_talents' not in actor:actor.update(snapshot(db,cid))
-            for f in battle.allies():
+            for f in battle.input_end_fighters(cid):
                 if f.get('kind') not in ('hero','pet'):continue
                 if f['id'] not in state['input_ended'][cid]:local[cid].append(nums(2152,f['id']))
         runtime=Runtime(state['fighters'],battle.games,state['round'],battle.rng,state)
@@ -2213,8 +2323,7 @@ def resolve_shared(battle,*,input_previews=None):
         # The recruitment tutorial ends when its designated guardian is caught.
         training_complete = any(f.get('capture_training') and f.get('captured')
                                 for f in state['fighters'].values())
-        state['defeat'] = not training_complete and not battle.allies()
-        state['victory'] = training_complete or (not battle.enemies() and (not after_round or not state['defeat']))
+        state['victory'], state['defeat'] = battle.round_outcome(training_complete, after_round)
         battle.persist()
         if (state['victory'] or state['defeat']) and not state['settled']:
             battle.settle(db,state['victory'])

@@ -694,8 +694,10 @@ class NativeGameplay(BattleActions):
         if existing:return None
         if skill_id!=NORMAL_ATTACK:
             from native946_guardian_magic import InsufficientGuardianMana,prepared,validate_target
+            from native946_role_battle import validate_spell_status
             try:
                 if pet:
+                    validate_spell_status(actor, skill_id, battle['round'])
                     v=prepared(summon,skill_id)
                     validate_target(actor,target,fighters,v)
                     order=dict(kind='attack',guardian_skill=skill_id,target=target,mana=v['mana'])

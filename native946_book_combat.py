@@ -33,10 +33,14 @@ def local_rng(battle,actor,phase):
     return Random(str(battle['id'])+':'+str(battle['round'])+':'+str(actor)+':'+phase)
 
 
+def hit_chance(actor, target):
+    return max(0, min(100, 90 + physical_value(actor, 'hit') - physical_value(target, 'dodge')))
+
+
 def roll(actor,target,rng,*,defend=False):
     miss=False;effect=0;damage=actor['attack']
     if involved(actor,target):
-        chance=max(0,min(100,90+physical_value(actor,'hit')-physical_value(target,'dodge')))
+        chance=hit_chance(actor,target)
         miss=rng.randint(1,100)>chance
         if miss:return dict(damage=0,miss=True,effect=0)
         fatal=max(0,min(100,physical_value(actor,'fatal')-target.get('anti_fatal',0)-value(target,'EquipReFatal')/10))

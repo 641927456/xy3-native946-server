@@ -730,11 +730,14 @@ class PartyService:
                 Platform(self).cancel(cid)
             battle=self.battles.get(cid)
             if battle:
-                remaining = [owner for owner in battle.games if self.online(owner)]
-                if not remaining:battle.finish(False)
-                elif battle.leader not in remaining:
-                    map_leader = team['leader_id'] if team else None
-                    battle.leader = map_leader if map_leader in remaining else remaining[0]
+                if getattr(battle,'sparring',False):
+                    battle.withdraw(cid)
+                else:
+                    remaining = [owner for owner in battle.games if self.online(owner)]
+                    if not remaining:battle.finish(False)
+                    elif battle.leader not in remaining:
+                        map_leader = team['leader_id'] if team else None
+                        battle.leader = map_leader if map_leader in remaining else remaining[0]
         except StorageBusy:
             return  # Retry from the gameplay tick, including during battle.
 
@@ -878,10 +881,12 @@ class PartyService:
         from native946_player_market import REQUESTS as STALL_REQUESTS, Stalls
         from native946_player_auction import REQUESTS as AUCTION_REQUESTS, Auction
         from native946_flight_flags import TRAVEL as FLAG_TRAVEL
+        from native946_sparring import REQUEST as SPARRING_REQUEST
         if (mid not in REQUESTS and mid not in FRIEND_REQUESTS and mid not in MAIL_REQUESTS and mid not in TRADE_REQUESTS
                 and mid not in GIVE_REQUESTS and mid not in PLATFORM_REQUESTS and mid not in LOTTERY_REQUESTS
                 and mid not in STALL_REQUESTS and mid not in AUCTION_REQUESTS
                 and mid not in FLAG_TRAVEL
+                and mid != SPARRING_REQUEST
                 and mid not in (SEND_FIREWORK,1032,1034,1643,1644,1645,1751,1764,1765,2299,5259,5438)
                 and game.character['id'] not in self.battles and game.character['id'] not in getattr(self,'trades',{})):
             return local(mid,reader)
@@ -912,6 +917,11 @@ class PartyService:
                 elif mid in STALL_REQUESTS:result=Stalls(game).receive(mid,reader)
                 elif mid in AUCTION_REQUESTS:result=Auction(game).receive(mid,reader)
                 elif cid in self.battles and mid in (2175,2176,2177,2178,2181,2182,2183,2184,2185,2317,2757,3819,4891,5259):result=self.battles[cid].receive(game,mid,reader)
+                elif mid == SPARRING_REQUEST and game.battle is None:
+                    from native946_sparring import start
+                    target = reader.integer()
+                    reader.finish()
+                    result = start(self,game,target)
                 else:
                     before=(game.character['map_id'],game.character['x'],game.character['y'])
                     previous_transition=getattr(game,'_last_transition',None)
