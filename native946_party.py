@@ -22,7 +22,7 @@ from native946_world import INSTANCE_SCENES
 
 CONTRACTS=json.loads(Path(__file__).with_name('native946_party_data.json').read_text('utf8'))
 REQUESTS={r['id']:r for r in CONTRACTS.values() if r.get('id') and '/s_' in r.get('path','')}
-REFERENCE_WIRE_VERSION=34
+REFERENCE_WIRE_VERSION=36
 # dlg_team_desc.refresh_teammate_detail operations 1..6, in native order.
 # The role panel uses the effective maximum for both Min and Max.
 TEAM_VITAL_FIELDS = ('hp', 'hpmax', 'hpmax', 'mp', 'mpmax', 'mpmax')
@@ -259,7 +259,15 @@ class PartyService:
         # A full roster can replace values between two incremental updates.
         game._team_vitals = {}
         team=self.team(game.character['id']) if team is None else team
-        if team is None:return (packet(3228,['number','string',('array','team_player_info'),'string','number','number',('array','number'),'number','number','string','number'],[0,'{}',[],'{}',0,0,[],0,0,'{}',1]),)
+        if team is None:
+            empty = packet(3228, ['number', 'string', ('array', 'team_player_info'), 'string', 'number', 'number',
+                                  ('array', 'number'), 'number', 'number', 'string', 'number'],
+                           [0, '{}', [], '{}', 0, 0, [], 0, 0, '{}', 1])
+            if game.battle:
+                return (empty,)
+            # 946 resets HERO_D.team_away_flag in the local-actor branch of
+            # c_team_dismiss. c_team_leave only removes a scene link.
+            return (numbers(2031, game.character['id']), empty)
         records=[self.member_record(dict(m,position=i)) for i,m in enumerate(team['members'],1)]
         pos=lua_data({m['character_id']:i for i,m in enumerate(team['members'],1)})
         from native946_lineups import levels
@@ -452,7 +460,9 @@ class PartyService:
                             other=self.online(m['character_id'])
                             if other:
                                 departed.append(other)
-                                outgoing.extend(((other,numbers(2031,leader)),(other,notice('队伍已解散。' if mid==2049 else '已离开队伍。'))))
+                                if m['character_id'] != leader:
+                                    outgoing.append((other, numbers(2031, leader)))
+                                outgoing.append((other, notice('队伍已解散。' if mid==2049 else '已离开队伍。')))
                     else:
                         target=args[0] if mid==2050 else cid
                         if target==leader and mid==2050:raise ValueError('不能将队长请离自己的队伍。')
@@ -600,6 +610,7 @@ class PartyService:
                 if other:self.enqueue(other,reply)
             for other in departed:
                 other.character['team_leader']=0
+                self.enqueue(other, *self.view(other))
                 speed_updates=self.refresh_run_speeds(other)
                 if speed_updates:self.enqueue(other,*speed_updates)
             if refresh:self.publish(refresh)

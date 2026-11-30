@@ -921,6 +921,34 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual(self.svc.team(self.a.character['id'])['leader_id'],self.a.character['id'])
         self.assertIsNone(self.svc.team(self.b.character['id']))
 
+    def test_away_member_leave_resets_native_state_and_allows_immediate_creation(self):
+        self.team()
+        leader, member = self.a.character['id'], self.b.character['id']
+        self.call(self.b, 2044)
+        self.assertEqual(self.svc.team(member)['members'][1]['away'], 1)
+        self.svc.drain(self.a)
+        self.svc.drain(self.b)
+
+        left = self.call(self.b, 2051)
+        old_team_updates = self.svc.drain(self.a)
+        unlink = packet(2032, ['number', 'number'], [leader, member])
+        reset = packet(2031, ['number'], [member])
+        self.assertIn(unlink, old_team_updates)
+        self.assertNotIn(2031, list(map(mid, old_team_updates)))
+        ids = list(map(mid, left))
+        self.assertIn(reset, left)
+        self.assertLess(ids.index(2032), ids.index(2031))
+        self.assertLess(ids.index(2031), ids.index(3228))
+        self.assertIsNone(self.svc.team(member))
+        self.assertEqual(self.b.character['team_leader'], 0)
+
+        refresh = self.call(self.b, 2054)
+        self.assertEqual(list(map(mid, refresh)), [2031, 3228])
+        self.assertEqual(refresh[0], reset)
+        self.assertIn(packet(2025, ['number'], [member]), self.call(self.b, 2042, member))
+        self.assertEqual(self.svc.team(member)['leader_id'], member)
+        self.assertEqual(self.svc.team(leader)['leader_id'], leader)
+
     def test_member_appearance_and_direct_delegation_use_native_packets(self):
         from native946_lua_values import table
         self.team()
