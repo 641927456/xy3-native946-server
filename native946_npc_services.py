@@ -116,6 +116,10 @@ class NpcServices:
         if (npc['scene_id'], npc['npc_id']) == LIANGYI_NPC:
             return Liangyi(self.g).menu(self)
 
+        from native946_mount_growth import NPC as MOUNT_MASTER, MountGrowth
+        if (npc['scene_id'], npc['npc_id']) == MOUNT_MASTER:
+            return MountGrowth(self.g).menu(self)
+
         if (npc['scene_id'], npc['npc_id']) == ARENA_PRACTICE_NPC:
             return self._menu(npc['npc_id'], '该NPC为伤害测试',
                               [('测试伤害', dict(kind='arena_practice', op='start')),
@@ -277,6 +281,23 @@ class NpcServices:
         from native946_liangyi import ACTION as LIANGYI_ACTION, Liangyi
         if action['kind'] == LIANGYI_ACTION:
             return Liangyi(self.g).execute_dialogue(nid, action)
+        if action['kind'] == 'mount_growth':
+            from native946_mount_growth import MountGrowth
+            growth = MountGrowth(self.g)
+            if action.get('op') == 'list':
+                growth.master()
+                return growth.master_list()
+            if action.get('op') == 'stone':
+                from native946_mount_mastery import MountMastery
+                return MountMastery(self.g).stone_shop()
+            if action.get('op') == 'buy_stones':
+                from native946_mount_mastery import MountMastery
+                return MountMastery(self.g).buy_stones(action['count'])
+            if action.get('op') in ('gear', 'gear_buy'):
+                from native946_mount_mastery import MountMastery
+                mastery = MountMastery(self.g)
+                return mastery.gear_shop() if action['op'] == 'gear' else mastery.buy_gear(action['item'])
+            return growth.claim(action['mount'], action['direction'])
         from native946_ordinary_gems import ACTION as ORDINARY_GEM_ACTION, execute as ordinary_gem_execute
         if action['kind'] == ORDINARY_GEM_ACTION:
             return ordinary_gem_execute(self, nid, action)

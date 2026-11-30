@@ -33,8 +33,12 @@ _innate_effects=sys.modules.get('native946_innate_effects')
 if _innate_effects is not None and getattr(_innate_effects,'WIRE_VERSION',0)<10:reload(_innate_effects)
 _innate_training=sys.modules.get('native946_innate_training')
 if _innate_training is not None and getattr(_innate_training,'WIRE_VERSION',0)<10:reload(_innate_training)
+for _mount_module in ('native946_mount_growth', 'native946_mount_mastery', 'native946_mount_combat'):
+    _mount_entry = sys.modules.get(_mount_module)
+    if _mount_entry is not None and getattr(_mount_entry, 'WIRE_VERSION', 0) < 2:
+        reload(_mount_entry)
 _mount_stunts=sys.modules.get('native946_mount_stunts')
-if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<2:reload(_mount_stunts)
+if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<3:reload(_mount_stunts)
 _role_battle=sys.modules.get('native946_role_battle')
 if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<4 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<25 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
 _race_fabao_battle=sys.modules.get('native946_race_fabao_battle')
@@ -90,7 +94,7 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
             _battle_base_stale=_loaded.CampaignBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
     if _feature in ('native946_fashion','native946_cosmetics','native946_hero_titles'):_minimum=2
     if _feature in ('native946_refinement','native946_fashion_refinement','native946_nice_ids','native946_mount_spaces'):_minimum=1
-    if _feature=='native946_mall_mounts':_minimum=4
+    if _feature=='native946_mall_mounts':_minimum=5
     if _feature=='native946_cosmetics':_minimum=9
     if _feature=='native946_pawnshop':_minimum=1
     if _feature=='native946_npc_services':_minimum=25
@@ -847,13 +851,13 @@ class NativeGameplay(BattleActions):
             from native946_timed_npcs import scene_packets as timed_npc_packets
             from native946_field_trials import FieldTrials
             from native946_mall_bags import Bags
-            from native946_mall_mounts import expire_dye
+            from native946_mall_mounts import expire_dye, expire_ride
             from native946_mount_spaces import check_guild_access
 
             changes = []
             ticks = (lambda: timed_npc_packets(self), lambda: inventory_tick(self), StarChallenge(self).tick, AfeiWorld(self).tick,
                      Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), Bags(self).expire,
-                     lambda: expire_dye(self),
+                     lambda: expire_ride(self), lambda: expire_dye(self),
                      lambda: check_guild_access(self))
             for tick in ticks:
                 try:
@@ -1154,7 +1158,9 @@ class NativeGameplay(BattleActions):
         from native946_innate_training import WRITES as INNATE_TRAINING_WRITES
         writes.update(INNATE_TRAINING_WRITES)
         from native946_mount_stunts import WRITES as MOUNT_STUNT_WRITES
-        writes.update(MOUNT_STUNT_WRITES)
+        from native946_mount_growth import WRITES as MOUNT_GROWTH_WRITES
+        from native946_mount_mastery import WRITES as MOUNT_MASTERY_WRITES
+        writes.update(MOUNT_STUNT_WRITES | MOUNT_GROWTH_WRITES | MOUNT_MASTERY_WRITES)
         from native946_friends import WRITES as FRIEND_WRITES
         writes.update(FRIEND_WRITES)
         from native946_race_fabao import WRITES as RACE_FABAO_WRITES
@@ -1312,6 +1318,10 @@ class NativeGameplay(BattleActions):
         if mid in LIANGYI_REQUESTS:return Liangyi(self).receive(mid,reader)
         from native946_innate_training import InnateTraining, REQUESTS as INNATE_TRAINING_REQUESTS
         if mid in INNATE_TRAINING_REQUESTS:return InnateTraining(self).receive(mid,reader)
+        from native946_mount_growth import MountGrowth, REQUESTS as MOUNT_GROWTH_REQUESTS
+        if mid in MOUNT_GROWTH_REQUESTS:return MountGrowth(self).receive(mid,reader)
+        from native946_mount_mastery import MountMastery, REQUESTS as MOUNT_MASTERY_REQUESTS
+        if mid in MOUNT_MASTERY_REQUESTS:return MountMastery(self).receive(mid,reader)
         from native946_mount_stunts import MountStunts, REQUESTS as MOUNT_STUNT_REQUESTS
         if mid in MOUNT_STUNT_REQUESTS:return MountStunts(self).receive(mid,reader)
         from native946_growth_battle import GrowthBattle, REQUESTS as GROWTH_BATTLE_REQUESTS, ICON as GROWTH_BATTLE_ICON
@@ -1752,6 +1762,14 @@ class NativeGameplay(BattleActions):
                 from native946_mount_stunts import MEDICINE as MOUNT_STUNT_MEDICINE
                 if feature_item and feature_item['type'] == MOUNT_STUNT_MEDICINE:
                     return MountStunts(self).use_medicine(target, item)
+                from native946_mount_growth import BEADS as MOUNT_BEADS
+                if feature_item and feature_item['type'] in MOUNT_BEADS:
+                    return MountGrowth(self).bead(item, target)
+                from native946_mount_mastery import CRAFT_ITEMS, EQUIPMENT_ITEMS
+                if feature_item and feature_item['type'] in CRAFT_ITEMS:
+                    return MountMastery(self).craft(item, target)
+                if feature_item and feature_item['type'] in EQUIPMENT_ITEMS:
+                    return MountMastery(self).gear_item(item, target)
                 from native946_experience_charm import ITEM as EXPERIENCE_CHARM, open_item as open_charm
                 if feature_item and feature_item['type'] == EXPERIENCE_CHARM:
                     return open_charm(self, target, item)

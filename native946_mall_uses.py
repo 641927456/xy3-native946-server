@@ -33,8 +33,8 @@ for _kind, _rule in DATA['pending_rules'].items():
             op=_rule['op'], mode=_rule['mode'], rate=_rule['rate'],
             local_rule='uniform_distinct_appearance',
         )
-REQUESTS={112,1496,2289,2296,2300,2302,2312,2314,3309,3310,3474,3475,3476,3683,4475,4476,3969,3971,4041,4042,238,239,240,280,2597,2598,2599}|MOUNT_REQUESTS
-WRITES={2289,2300,2312,2314,3309,3310,3474,3475,3476,4475,3971,4042,238,239,2597,2599}|MOUNT_WRITES
+REQUESTS={112,1496,2286,2289,2296,2300,2302,2312,2314,3309,3310,3474,3475,3476,3683,4475,4476,3969,3971,4041,4042,238,239,240,280,2597,2598,2599}|MOUNT_REQUESTS
+WRITES={2286,2289,2300,2312,2314,3309,3310,3474,3475,3476,4475,3971,4042,238,239,2597,2599}|MOUNT_WRITES
 MOUNT_ITEM_TYPES = {int(kind): rule['value'] for kind, rule in DATA['rules'].items() if rule['op'] == 'mount'}
 
 def schema(db):
@@ -202,10 +202,13 @@ class MallUses:
             names='、'.join(CATALOG['items'][str(k)]['name']+'×'+str(n) for k,n in rewards.items())
             return self.g.defer_packets(lambda:(*self.p.item_packets(),text_notice('本机等概率福袋：'+names)))
         consume(db,item)
+        expired_ride = False
         if op=='bundle':
             for kind,n in rule['rewards']:cosmetics._add(db,kind,n)
         elif op=='mount':
             from native946_cosmetics import DATA as CATALOG
+            from native946_mall_mounts import clear_expired_ride
+            expired_ride = bool(clear_expired_ride(db, self.p.cid, int(time())))
             self.grant(db,'mount:'+str(rule['value']),item['type'],CATALOG['items'][kind]['days'])
         elif op=='emote':
             key='emote:'+str(rule['value'])+(':'+str(rule['members'][0]) if rule.get('one_by_one') else '')
@@ -229,7 +232,14 @@ class MallUses:
             from native946_shops import change_liuguang
             change_liuguang(db,self.p.cid,rule['value'])
         else:raise ValueError('道具规则无效。')
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.sync(),*((self.namecard(),) if op=='namecard' else ()),*((self.f5_info(),) if op=='timed_feature' else ()),*(cosmetics.visual_packets() if op=='totem' else ()),cosmetics.mall(refresh=True),text_notice('道具使用成功。')))
+        def refresh():
+            visual = cosmetics.visual_packets() if op == 'totem' or expired_ride else ()
+            unmounted = (packet(2267, ['number'], [0]),) if expired_ride else ()
+            return (*self.p.item_packets(), *self.sync(),
+                    *((self.namecard(),) if op=='namecard' else ()),
+                    *((self.f5_info(),) if op=='timed_feature' else ()),
+                    *visual, *unmounted, cosmetics.mall(refresh=True), text_notice('道具使用成功。'))
+        return self.g.defer_packets(refresh)
     def f5_info(self):
         from math import ceil
         with self.p.transaction(write=False) as db:f=features(db,self.p.cid)
@@ -363,8 +373,8 @@ class MallUses:
             return result
         if mid==1496:r.finish();return self.sync()
         if mid in (2296,2302,3683):r.finish();return self.mounts(mid)
-        if mid in (2300,2314,2289,2312):
-            index=r.integer() if mid in (2300,2314) else 0;r.finish()
+        if mid in (2286,2300,2314,2289,2312):
+            index=r.integer() if mid in (2286,2300,2314) else 0;r.finish()
             with self.p.transaction() as db:
                 if index and 'mount:'+str(index) not in features(db,self.p.cid):raise ValueError('尚未拥有该坐骑或已经到期。')
                 db.execute("INSERT INTO cosmetic_features VALUES(?,'ride',?,0) ON CONFLICT(character_id,key) DO UPDATE SET value=excluded.value",(self.p.cid,index))

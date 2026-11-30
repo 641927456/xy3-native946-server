@@ -683,6 +683,11 @@ class WildBattle:
             inserted=db.execute('INSERT OR IGNORE INTO native_encounter_rewards VALUES(?,?,?)',(self.id,cid,json.dumps(reward,ensure_ascii=False))).rowcount
             if inserted:
                 g.characters.settle_battle(g.character['owner'],cid,'wild:'+self.id+':'+str(cid),victory,experience=xp,gold=gold,advance_quest=False)
+                if victory and levels:
+                    from native946_mount_growth import battle_progress as mount_progress
+                    mount = mount_progress(db, cid, g.character['map_id'], self.current_pet(cid))
+                    if mount:
+                        reward['mount'] = mount
                 g.auto_level()
                 if practice:
                     db.execute('UPDATE learned_skills SET rank=rank+? WHERE character_id=? AND skill_id=?',
@@ -694,6 +699,7 @@ class WildBattle:
                                      stunt_experience=base if stunt_exp is None else stunt_exp)
                 if drops:
                     reward['loot_delivery'] = award(db, g.progression, self.id, drops, offline=self.service.online(cid) is None)
+                if drops or 'mount' in reward:
                     db.execute('UPDATE native_encounter_rewards SET payload=? WHERE battle_id=? AND character_id=?',
                                (json.dumps(reward,ensure_ascii=False),self.id,cid))
             else:
@@ -777,6 +783,11 @@ class WildBattle:
                                         highlighted=self.games[cid].character['map_id'] == 2024)
         if practice := reward.get('school_practice'):
             lines.append(f'师门技能#G{practice["name"]}#n获得#G{practice["amount"]}#n熟练度。')
+        if mount := reward.get('mount'):
+            if mount['opened']:
+                lines.append('灵符开光成功。')
+            if mount['experience'] or mount['practice']:
+                lines.append(f'获得#G{mount["experience"]}#n点灵符经验、#G{mount["practice"]}#n点熟练度。')
         # The native stack moves older boxes by the *new* box's height.
         # Send the short bonus first so the taller reward clears it.
         replies = []

@@ -817,7 +817,8 @@ class Runtime:
             if b['until']==10**9:t[b['key']]-=b['amount'];t['role_buffs'].remove(b)
         # Native mode 2 lets queued numbers finish on the defeated fighter.
         # The combat roster still removes ordinary monsters at zero HP.
-        t['role_tomb']=t['kind']=='pet' and try_tomb(self,t)
+        from native946_mount_combat import leave_tomb as mount_tomb
+        t['role_tomb']=t['kind']=='pet' and (try_tomb(self,t) or mount_tomb(self,t))
         exits=t.get('exit_on_defeat') and not t['role_tomb']
         if exits:t['removed']=True
         die_mode=3 if exits and not preserve_numbers else 2
@@ -1296,6 +1297,7 @@ class Runtime:
             if a['hp']<=0:continue
             if a.get('role_mana_regen'):self.mana(a,a['role_mana_regen'])
             if a.get('role_hp_regen'):self.heal(a,a,a['role_hp_regen'])
+            if a.get('mount_mp_regen'):self.mana(a,a['mount_mp_regen'])
             mp_regen = value(a,'EquipMpRegen')+(a['mpmax']//15 if value(a,'RealmRegenMp') else 0)
             if mp_regen and a['mp']<a['mpmax']:self.mana(a,mp_regen)
             limit = a.get('hp_limit', a['hpmax'])
@@ -1511,6 +1513,8 @@ class Runtime:
         self.shadow_follow(a,t,dict(family='physical',cast_id=10))
         if active and a['kind']=='pet':
             from native946_innate_effects import xinyi_follow_up
+            from native946_mount_combat import after_attack as mount_attack
+            mount_attack(self, a, t)
             xinyi_follow_up(self,a,t['id'])
         return hit
     def cast(self,a,sid,target_id,*,child=False):
@@ -1810,8 +1814,11 @@ class Runtime:
         from native946_innate_effects import cast as innate_cast, soul_cast, xinyi_follow_up
         from native946_neidan_legacy import cast as pill_cast
         from native946_guardian_stunts import cast as staged_cast
-        if self.control_blocked(a,True):return
-        if pill_cast(self,a,target_id,skill) or staged_cast(self,a,target_id,skill) or innate_cast(self,game,a,target_id,skill):
+        from native946_mount_combat import cast as mount_cast
+        if self.control_blocked(a,True) or a.get('role_forbidden',{}).get(str(skill),0)>=self.round:return
+        if (mount_cast(self,a,target_id,skill) or pill_cast(self,a,target_id,skill)
+                or staged_cast(self,a,target_id,skill) or innate_cast(self,game,a,target_id,skill)):
+            a['role_last_spell'] = skill
             xinyi_follow_up(self,a,target_id)
             return
         from native946_guardian_magic import prepared,RULE as GR
@@ -2085,6 +2092,7 @@ def play_round(runtime,orders,db,*,battle=None):
         for target_id in {o['target'] for o in submitted if o.get('kind')=='protect'}:
             runtime.protectors.setdefault(target_id,[]).append(actor)
     runtime._schedule=[(a,index) for a in roster for index in range(battle.action_count(a['id']) if battle else 1)]
+    from native946_mount_combat import open_battle as mount_open_battle, taunt_target as mount_taunt
     for a,action_index in runtime._schedule:
         if a.get('removed') or a.get('kind')=='shadow':continue
         if a['hp']<=0:
@@ -2093,6 +2101,12 @@ def play_round(runtime,orders,db,*,battle=None):
         if not any(f['camp']!=a['camp'] for f in runtime.living()):continue
         if action_index==0 and a['kind']=='hero':cast_for_turn(runtime,a)
         if runtime.control_blocked(a):continue
+        mount_open_battle(runtime, a)
+        if a['hp'] <= 0 or runtime.control_blocked(a):
+            continue
+        if target := mount_taunt(runtime, a):
+            runtime.attack(a, target)
+            continue
         if a['controls'].get('disorder',0)>=runtime.round:
             if a['id'] in runtime.defending:continue
             forced=a.get('role_control_info',{}).get('disorder',{}).get('force_friendly')

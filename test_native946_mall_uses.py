@@ -233,6 +233,41 @@ class MallUseTests(CosmeticTests):
         short=MessageReader(self.send(2296)[3:])
         self.assertEqual((short.take(1),short.integer()),(b'\x00',0));short.finish()
 
+    def test_mount_expiry_tick_dismounts_and_renewal_preserves_only_an_active_ride(self):
+        item = self.add(55143, 3)
+        now = int(time())
+        with patch('native946_mall_uses.time', return_value=now) as use_clock, \
+                patch('native946_mall_mounts.time', return_value=now) as tick_clock:
+            self.send(807, 0, item['id'])
+            self.send(2300, 19)
+            first_expiry = self.saved()['mount:19']['expires']
+            renewal = next(row for row in self.rows() if row['type'] == 55143)
+            self.send(807, 0, renewal['id'])
+            expiry = self.saved()['mount:19']['expires']
+            self.assertGreater(expiry, first_expiry)
+
+            use_clock.return_value = tick_clock.return_value = first_expiry
+            self.game._tick_local()
+            self.assertEqual(self.saved()['ride']['value'], 19)
+            self.assertEqual(self.game.character['appearance']['mount_shape'], 4544)
+
+            use_clock.return_value = tick_clock.return_value = expiry
+            replies = self.game._tick_local()
+            self.assertIn(1590, [mid(reply) for reply in replies])
+            final = next(reply for reply in replies if mid(reply) == 2267)
+            self.assertEqual(MessageReader(final[3:]).integer(), 0)
+            self.assertEqual(self.saved()['ride']['value'], 0)
+            self.assertNotIn('mount_shape', self.game.character['appearance'])
+
+            # A stale ride saved by an earlier server is cleared before a new grant.
+            with self.game.progression.transaction() as db:
+                db.execute("UPDATE cosmetic_features SET value=19 WHERE character_id=? AND key='ride'",
+                           (self.game.progression.cid,))
+            renewal = next(row for row in self.rows() if row['type'] == 55143)
+            self.send(807, 0, renewal['id'])
+            self.assertIn('mount:19', self.saved())
+            self.assertEqual(self.saved()['ride']['value'], 0)
+
     def test_mount_purchase_activation_and_existing_permanent_ownership(self):
         from native946_cosmetics import numeric_table
         from native946_game_login import message_id

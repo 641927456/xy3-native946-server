@@ -273,11 +273,14 @@ class GrowthFlowTests(unittest.TestCase):
         self.assertIn(2157,[mid(v) for v in replies]);self.assertEqual(self.game.battle['phase'],'drawing')
 
     def test_full_bag_keeps_final_reward_and_claim_does_not_repay_cash(self):
+        from native946_mall_bags import pages
+
         row=self.accept();p=self.game.progression
         with p.transaction() as db:
             db.execute('UPDATE native_chain_runs SET ring=300,task=? WHERE id=?',(json.dumps(templates(row['seed'],300)),row['id']))
             db.execute('DELETE FROM inventory WHERE character_id=?',(p.cid,))
-            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,8,?,99)',[(p.cid,i) for i in range(1,25)])
+            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,?,?,99)',
+                           [(p.cid, page, slot) for page in pages(db, p.cid) for slot in range(1, 25)])
         value=self.chain().complete(row['id'],300,battle_id='fixture:bag')
         with p.transaction(write=False) as db:self.assertTrue(db.execute('SELECT 1 FROM native_chain_pending').fetchone())
         cash=p.snapshot()['gold']

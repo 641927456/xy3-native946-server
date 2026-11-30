@@ -20,6 +20,11 @@ def values(pet,row):
                 proc_per_mille=level*(RULE['fire_critical_per_skill_level_tenths'] if row['skill']==338 else RULE['wind_repeat_per_skill_level_tenths'] if row['skill']==339 else 0))
 
 def prepared(pet,skill):
+    from native946_mount_combat import active_rule as mount_rule
+    if rule := mount_rule(pet, skill):
+        if pet['mp'] < rule['mana']:
+            raise InsufficientGuardianMana()
+        return rule
     from native946_neidan_legacy import active_rule as pill_rule
     if rule:=pill_rule(pet,skill):return rule
     from native946_guardian_stunts import active_rule as staged_rule
@@ -70,6 +75,8 @@ def combat_skills(pet):
     result.extend(row for row in innate_combat_skills(pet) if row['skill_id'] not in existing)
     result.extend(pill_combat_skills(pet))
     result.extend(staged_combat_skills(pet))
+    from native946_mount_combat import cast_list as mount_combat_skills
+    result.extend(mount_combat_skills(pet))
     return result
 
 def skills_packet(pet):return packet(2149,['number',('array','attack_skill_info')],[pet['id'],combat_skills(pet)])
