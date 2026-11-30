@@ -616,14 +616,17 @@ class Progression:
     def free_bag_slot(self,snapshot=None):
         from native946_mall_bags import pages
         with self.transaction(write=False) as db:
-            normal=pages(db,self.cid)
-            items=snapshot['items'] if snapshot is not None else db.execute(
-                'SELECT page,slot FROM inventory WHERE character_id=?',(self.cid,))
-            occupied={(i['page'],i['slot']) for i in items}
-        for page in normal:
+            return self._free_bag_slot(db, pages(db, self.cid), snapshot=snapshot)
+
+    def _free_bag_slot(self, db, pages, *, snapshot=None, full_message='已开启的物品栏都已放满。'):
+        items = snapshot['items'] if snapshot is not None else db.execute(
+            'SELECT page,slot FROM inventory WHERE character_id=?', (self.cid,))
+        occupied = {(item['page'], item['slot']) for item in items}
+        for page in pages:
             for slot in range(1,25):
-                if (page,slot) not in occupied:return page,slot
-        raise ValueError('已开启的物品栏都已放满。')
+                if (page, slot) not in occupied:
+                    return page, slot
+        raise ValueError(full_message)
 
     def validate_equipment(self,snapshot,item,slot,page):
         from native946_fashion_refinement import ITEMS as FASHION_ITEMS, validate_wear
@@ -643,6 +646,12 @@ class Progression:
             bag_destinations=bag_pages(db,self.cid);bag_sources=bag_pages(db,self.cid,True)
             item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.cid)).fetchone()
             if not item or (expected_page is not None and item['page']!=expected_page):raise ValueError('物品位置已变化。')
+            # 946 sends RAND_GRID when dropping onto a bag tab or taking off gear.
+            if slot == -1 and page in bag_destinations:
+                if page == 8:
+                    page, slot = self._free_bag_slot(db, bag_destinations)
+                else:
+                    page, slot = self._free_bag_slot(db, (page,), full_message='该物品栏已放满。')
             if {page, item['page']} & {ACTIVE_ARTIFACT_PAGE, ARTIFACT_STORAGE_PAGE}:
                 from native946_role_artifacts import move_artifact
                 return move_artifact(db,self.cid,item,page,slot,bag_destinations,bag_sources)

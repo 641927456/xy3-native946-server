@@ -583,9 +583,89 @@ class MallUseTests(CosmeticTests):
         reply=self.send(4042,3,0,0)
         self.assertEqual(self.game.summons.carry_limit(),6)
         self.assertIn(packet(695,['number','number'],[85,6]),reply)
+
+    def test_buy_permanent_expansion_uses_available_bag_and_restores_items_on_login(self):
+        from native946_codec import number, packet
+        from native946_game_login import NativeGameLogin, message_id
+        from native946_sessions import LEASES
+        from test_native946_inventory import NativeGrid
+
+        self.kit()
+        game = self.game
+        p = game.progression
+        balance = self.balance()
+        self.buy(65655)
+        locked = next(row for row in self.rows() if row['type'] == 65655)
+        with p.transaction() as db:
+            db.execute("INSERT INTO native_object_locks(character_id,kind,object_id,flag) VALUES(?,'item',?,1)",
+                       (p.cid, locked['id']))
+
+        # The expansion dialog can buy its required token from the item mall.
+        self.assertEqual(mid(self.send(4041, 1, 1, 0)), 4040)
+        self.assertEqual(mid(self.send(4042, 1, 1, 0)), 98)
+        self.assertNotIn('bag_item', self.saved())
+        self.buy(55655)
+        fresh = next(row for row in self.rows() if row['type'] == 55655)
+        self.assertEqual(self.balance(), balance - sum(CATALOG['goods'][key]['yubo']
+                                                      for key in ('65655', '55655')))
+        self.assertIn(packet(695, ['number', 'number'], [79, 1]), self.send(4042, 1, 1, 0))
+        self.assertIn(locked, self.rows())
+        self.assertNotIn(fresh, self.rows())
+        self.assertEqual(mid(self.send(4042, 1, 1, 0)), 98)
+
+        # Using a specific locked token still cannot consume another token.
+        self.buy(55655)
+        fresh = next(row for row in self.rows() if row['type'] == 55655)
+        self.assertEqual(mid(self.send(807, 0, locked['id'])), 1025)
+        self.assertEqual(mid(game.receive(1032, MessageReader(bytes([1]) + number(p.cid)))), 4040)
+        self.assertEqual(mid(self.send(4042, 1, 0, 0)), 98)
+        self.assertIn(fresh, self.rows())
+        self.assertEqual(self.saved()['bag_item']['value'], 1)
+
+        goods = next(row for row in self.rows() if row['type'] == 4000)
+        grid = NativeGrid()
+        grid.apply(p.item_packets(pages={8, 16}))
+        grid.apply(self.send(803, goods['page'], goods['slot'], 16, -1))
+        self.assertEqual(grid.grids[16, 1], goods['id'])
+
+        LEASES.release_port(self.path, self.login.source_port)
+        port = 593
+        login = NativeGameLogin(port, None, number, None, self.characters)
+        login.username = p.owner
+        self.addCleanup(LEASES.release_port, self.path, port)
+        self.assertIn(packet(695, ['number', 'number'], [79, 1]), login.enter_world(p.cid))
+        reopened = NativeGrid()
+        reopened.apply(login.receive(message_id(801) + number(16)))
+        self.assertEqual(reopened.grids, {(16, 1): goods['id']})
+        reopened.apply(login.receive(packet(803, ['number'] * 4, [16, 1, 8, goods['slot']])))
+        self.assertEqual(reopened.grids[8, goods['slot']], goods['id'])
+
     def test_permanent_temp_bag_duplicate_is_not_consumed(self):
         item=self.add(55360);self.send(807,0,item['id']);self.assertEqual(self.saved()['bag_temp']['expires'],0)
         item=self.add(55359);before=self.rows();self.assertEqual(mid(self.send(807,0,item['id'])),98);self.assertEqual(before,self.rows())
+
+    def test_purchased_temporary_bag_updates_online_when_it_expires(self):
+        from native946_codec import packet
+        from native946_party import packets
+
+        self.kit()
+        self.buy(55358)
+        token = next(row for row in self.rows() if row['type'] == 55358)
+        active = packet(695, ['number', 'number'], [46, 1])
+        self.assertIn(active, self.send(807, 0, token['id']))
+        expiry = self.saved()['bag_temp']['expires']
+        goods = next(row for row in self.rows() if row['type'] == 4000)
+        self.send(803, goods['page'], goods['slot'], 15, -1)
+        self.assertIn(dict(goods, page=15, slot=1), self.rows())
+
+        expired = packet(695, ['number', 'number'], [46, 2])
+        with patch('native946_mall_bags.time', return_value=expiry):
+            self.assertIn(expired, packets(self.game.tick()))
+            self.assertNotIn(expired, packets(self.game.tick()))
+            self.assertEqual(mid(self.send(803, 8, 2, 15, -1)), 98)
+            self.send(803, 15, 1, 8, goods['slot'])
+            self.assertIn(goods, self.rows())
+
     def test_unimplemented_activity_rules_keep_tokens(self):
         for kind in (45877,55039,70486,55617):
             item=self.add(kind);before=self.rows()

@@ -846,12 +846,14 @@ class NativeGameplay(BattleActions):
             from native946_constellations import Constellations
             from native946_timed_npcs import scene_packets as timed_npc_packets
             from native946_field_trials import FieldTrials
+            from native946_mall_bags import Bags
             from native946_mall_mounts import expire_dye
             from native946_mount_spaces import check_guild_access
 
             changes = []
             ticks = (lambda: timed_npc_packets(self), lambda: inventory_tick(self), StarChallenge(self).tick, AfeiWorld(self).tick,
-                     Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), lambda: expire_dye(self),
+                     Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), Bags(self).expire,
+                     lambda: expire_dye(self),
                      lambda: check_guild_access(self))
             for tick in ticks:
                 try:
@@ -1715,8 +1717,6 @@ class NativeGameplay(BattleActions):
                 if source in (*range(25,30),*range(5800,5816)) or destination in (*range(25,30),*range(5800,5816)):
                     Cosmetics(self).move(item['id'],destination,slot)
                     return self.defer_packets(lambda:(*self.progression.item_packets(),*Cosmetics(self).visual_packets()))
-                if slot==-1 and destination==8:
-                    destination,slot=self.progression.free_bag_slot()
                 changed=self.progression.move_item(item['id'],destination,slot,source,stack=mid==803)
                 if ordinary_move:
                     self.last_event={'action':'progression_changed','message_id':mid}

@@ -50,7 +50,15 @@ class Bags:
             values=[(46,status),(47,expiry),(79,_permanent_count(db,self.p.cid,'bag_item'))]
             if guardian_capacity:
                 values.append((85,summon_limit(db,self.p.cid)))
+        self.g.temporary_bag_expires_at = expiry if status == 1 else 0
         return tuple(packet(695,['number']*2,[attr,value]) for attr,value in values)+(packet(694,[],[]),)
+
+    def expire(self):
+        expiry = getattr(self.g, 'temporary_bag_expires_at', 0)
+        if expiry and expiry <= time():
+            return self.sync()
+        return ()
+
     def choose(self,item_id):
         self.g.dialog_actions=[dict(kind='mall_use',op='bag_expand',target=target,item_id=item_id) for target in (1,3)]
         return self.g.menu('请选择永久百纳袋的用途。每种最多扩充三次，确认成功后消耗一个百纳袋。',
@@ -70,9 +78,25 @@ class Bags:
         if not s or (target,page,line)!=(s['target'],s['page'],s['line']) or s['until']<monotonic():raise ValueError('扩容会话已失效，请重新打开。')
         from native946_mall_uses import consume
         with self.p.transaction() as db:
-            normal=pages(db,self.p.cid)
-            row=db.execute('SELECT i.*,coalesce(e.expires,0) expires FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.page IN ('+','.join('?' for _ in normal)+') AND i.type IN (55655,65655) AND (?=0 OR i.id=?) ORDER BY i.id LIMIT 1',(self.p.cid,*normal,s['item_id'],s['item_id'])).fetchone()
-            if row is None or row['expires'] and row['expires']<=time():raise ValueError('背包中没有有效的永久百纳袋。')
+            normal = pages(db, self.p.cid)
+            slots = ','.join('?' for _ in normal)
+            query = f'''SELECT i.* FROM inventory i
+                        LEFT JOIN cosmetic_expiry e ON e.item_id=i.id
+                        WHERE i.character_id=? AND i.page IN ({slots})
+                          AND i.type IN (55655,65655) AND i.amount>0
+                          AND (coalesce(e.expires,0)=0 OR e.expires>?)'''
+            params = (self.p.cid, *normal, time())
+            if s['item_id']:
+                row = db.execute(query + ' AND i.id=?', (*params, s['item_id'])).fetchone()
+            else:
+                row = db.execute(query + '''
+                    AND NOT EXISTS (SELECT 1 FROM native_object_locks l
+                                    WHERE l.kind='item' AND l.object_id=i.id)
+                    AND NOT EXISTS (SELECT 1 FROM native_market_holds h
+                                    WHERE h.kind=1 AND h.asset=i.id)
+                    ORDER BY i.id LIMIT 1''', params).fetchone()
+            if row is None:
+                raise ValueError('背包中没有可用的永久百纳袋，请确认道具有效且未加锁。')
             key='bag_item' if target==1 else 'bag_summon';current=db.execute('SELECT value FROM cosmetic_features WHERE character_id=? AND key=?',(self.p.cid,key)).fetchone()
             count=current[0] if current else 0
             if count>=3:raise ValueError('扩容已达到上限。')
