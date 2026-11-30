@@ -132,6 +132,59 @@ class InventoryTests(unittest.TestCase):
         g=self.game();grid=NativeGrid();grid.apply(g.progression.item_packets())
         for args in [(8,4,1,3),(1,3,8,4),(8,3,1,1),(1,1,8,3)]:
             grid.apply(self.send(g,803,*args));self.assert_grid(grid,g.progression)
+
+    def test_native_auto_grid_targets_the_unlocked_bag_page(self):
+        from native946_role_systems import save
+
+        game = self.game()
+        p = game.progression
+        grid = NativeGrid()
+        grid.apply(p.item_packets())
+        gear = grid.grids[8, 3]
+        for rebirth, flight, sanctification, jing, page in (
+            (1, 0, 0, 0, 9), (2, 0, 0, 0, 10), (2, 1, 0, 0, 11),
+            (2, 1, 1, 0, 12), (2, 1, 1, 1, 13),
+        ):
+            with self.subTest(page=page):
+                with p.transaction() as db:
+                    db.execute('UPDATE cultivation_state SET rebirth=?,ascension=?,sanctification=? '
+                               'WHERE character_id=?', (rebirth, flight, sanctification, p.cid))
+                    save(db, p.cid, 'jing', {'level': jing, 'exp': 0})
+                for mid, coords in ((803, (8, 3, 1, 1)), (803, (1, 1, page, -1))):
+                    reply = self.send(game, mid, *coords)
+                    self.assertIsInstance(reply, tuple, reply)
+                    grid.apply(reply)
+                    self.assert_grid(grid, p)
+                opened = NativeGrid()
+                opened.apply(self.send(self.game(), 801, page))
+                self.assertEqual(opened.grids, {(page, 1): gear})
+                grid.apply(self.send(game, 795, page, 1, 8, 3))
+                self.assertEqual(grid.grids[8, 3], gear)
+
+    def test_native_auto_grid_checks_requested_page_and_space(self):
+        game = self.game()
+        p = game.progression
+        with p.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=2 WHERE character_id=?', (p.cid,))
+            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,9,?,1)',
+                           [(p.cid, slot) for slot in range(1, 25)])
+            db.execute("INSERT INTO cosmetic_features VALUES(?,'bag_temp',1,1)", (p.cid,))
+        grid = NativeGrid()
+        grid.apply(p.item_packets())
+        before = p.snapshot()['items']
+        for page, label in ((9, '该物品栏已放满'), (11, '物品栏未开启'), (15, '物品栏未开启')):
+            with self.subTest(page=page):
+                reply = self.send(game, 803, 8, 3, page, -1)
+                self.assertIsInstance(reply, bytes)
+                self.assertIn(label.encode('gb18030'), reply)
+                self.assertEqual(p.snapshot()['items'], before)
+                self.assert_grid(grid, p)
+        reply = self.send(game, 795, 8, 3, 10, -1)
+        self.assertIsInstance(reply, tuple, reply)
+        grid.apply(reply)
+        self.assertIn((10, 1), grid.grids)
+        self.assert_grid(grid, p)
+
     def test_refresh_after_reload_clears_old_positions_before_readding(self):
         grid=NativeGrid();grid.apply(self.p.item_packets());known=self.p.known_items
         self.p.move_item(1,8,2,stack=False)

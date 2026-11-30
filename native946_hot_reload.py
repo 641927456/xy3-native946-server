@@ -75,6 +75,9 @@ def reload_modules():
     for module in (native946_innate_effects,native946_guardian_passives,native946_guardian_innate,native946_innate_training,native946_book_combat):reload(module)
     import native946_guardian_magic
     reload(native946_guardian_magic)
+    import native946_mount_growth, native946_mount_mastery, native946_mount_stunts, native946_mount_combat
+    for module in (native946_mount_growth, native946_mount_mastery, native946_mount_stunts, native946_mount_combat):
+        reload(module)
     import native946_guardian_jade,native946_guardian_skill_details,native946_guardian_ui,native946_neidan,native946_skillbooks,native946_guardian_score
     for module in (native946_guardian_jade,native946_guardian_skill_details,native946_guardian_ui,native946_neidan,native946_skillbooks,native946_guardian_score):
         reload(module)
@@ -100,6 +103,8 @@ def reload_modules():
     import native946_temp_inventory,native946_wilderness
     reload(native946_temp_inventory)
     reload(native946_wilderness)
+    import native946_sparring
+    reload(native946_sparring)
     reload(native946_campaign)
     import native946_archive_versions, native946_world, native946_timed_npcs, native946_npc_services
     import native946_dungeons, native946_dungeon_routes

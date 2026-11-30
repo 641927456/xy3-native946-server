@@ -579,6 +579,41 @@ class WildernessPartyTests(unittest.TestCase):
         self.call(self.a,2182,1)
         self.assertEqual(battle.state['orders'][pet['id']]['kind'],'defend')
 
+    def test_default_spell_skips_hidden_enemy_and_guardian_silence_keeps_input_open(self):
+        battle = self.battle(pet=True)
+        cid = self.a.character['id']
+        pet = battle.current_pet(cid)
+        hidden, visible = battle.enemies()[:2]
+        hidden['invisible'] = True
+        pet.update(mp=0, innate_skills=[dict(stunt_id=338)], controls={'jin_gu': 1})
+
+        self.call(self.a, 2185, 9, 6100, 0)
+        self.assertEqual(battle.state['orders'][cid]['target'], visible['id'])
+        replies = self.call(self.a, 2183, 9, 338, visible['id'])
+        self.assertEqual([mid(reply) for reply in replies], [98, 5349, 2151, 2703, 2139])
+        self.assertIn('无法施法', MessageReader(replies[0][1:]).string().decode('gb18030'))
+        self.assertNotIn(pet['id'], battle.state['orders'])
+
+    def test_queued_player_spells_do_not_fire_after_the_casters_become_invisible(self):
+        battle = self.battle(pet=True)
+        cid = self.a.character['id']
+        hero = battle.state['fighters'][cid]
+        pet = battle.current_pet(cid)
+        target = battle.enemies()[0]['id']
+        pet.update(mp=1000, mpmax=1000, innate_skills=[dict(stunt_id=338)])
+        self.call(self.a, 2185, 9, 6100, target)
+        self.call(self.a, 2183, 9, 338, target)
+        self.assertEqual(battle.state['orders'][cid]['skill_id'], 6100)
+        self.assertEqual(battle.state['orders'][pet['id']]['guardian_skill'], 338)
+        before = (hero['mp'], pet['mp'])
+        hero['invisible'] = pet['invisible'] = True
+        self.call(self.b, 2178, 1)
+        self.call(self.b, 2182, 1)
+        self.assertEqual(battle.state['phase'], 'drawing')
+        self.assertEqual((hero['mp'], pet['mp']), before)
+        self.assertFalse(any(mid(reply) == 2157 and MessageReader(reply[3:]).integer() in (cid, pet['id'])
+                             for reply in self.svc.drain(self.a)))
+
     def test_rejected_dead_target_reopens_hero_until_original_deadline(self):
         battle=self.battle();dead,alive=battle.enemies()[:2]
         dead['hp']=0;cid=self.a.character['id']
@@ -920,6 +955,34 @@ class WildernessPartyTests(unittest.TestCase):
         self.call(self.b,2051)
         self.assertEqual(self.svc.team(self.a.character['id'])['leader_id'],self.a.character['id'])
         self.assertIsNone(self.svc.team(self.b.character['id']))
+
+    def test_away_member_leave_resets_native_state_and_allows_immediate_creation(self):
+        self.team()
+        leader, member = self.a.character['id'], self.b.character['id']
+        self.call(self.b, 2044)
+        self.assertEqual(self.svc.team(member)['members'][1]['away'], 1)
+        self.svc.drain(self.a)
+        self.svc.drain(self.b)
+
+        left = self.call(self.b, 2051)
+        old_team_updates = self.svc.drain(self.a)
+        unlink = packet(2032, ['number', 'number'], [leader, member])
+        reset = packet(2031, ['number'], [member])
+        self.assertIn(unlink, old_team_updates)
+        self.assertNotIn(2031, list(map(mid, old_team_updates)))
+        ids = list(map(mid, left))
+        self.assertIn(reset, left)
+        self.assertLess(ids.index(2032), ids.index(2031))
+        self.assertLess(ids.index(2031), ids.index(3228))
+        self.assertIsNone(self.svc.team(member))
+        self.assertEqual(self.b.character['team_leader'], 0)
+
+        refresh = self.call(self.b, 2054)
+        self.assertEqual(list(map(mid, refresh)), [2031, 3228])
+        self.assertEqual(refresh[0], reset)
+        self.assertIn(packet(2025, ['number'], [member]), self.call(self.b, 2042, member))
+        self.assertEqual(self.svc.team(member)['leader_id'], member)
+        self.assertEqual(self.svc.team(leader)['leader_id'], leader)
 
     def test_member_appearance_and_direct_delegation_use_native_packets(self):
         from native946_lua_values import table

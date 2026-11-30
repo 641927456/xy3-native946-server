@@ -167,7 +167,9 @@ def local_spell_description(meta, actor):
     power=role_battle.spell_feng_power(actor,sid)
     text=None
     if sid==6127:
-        text=(targets+f'将目标现有物理吸收的#G{role_battle.ABSORB_CONVERSION_PERCENT}%#n转为防御，'
+        conversion = role_battle.absorb_conversion(actor, role_battle.ABSORB_CONVERSION_LIMIT)
+        text=(targets+'将目标的物理吸收转为物理防御。'
+              f'按当前力量可降低物理吸收#G{conversion/10:g}#n个百分点，'
               f'最多降低#G{role_battle.ABSORB_CONVERSION_LIMIT/10:g}#n个百分点。'
               f'受到的治疗降低#G{role_battle.ABSORB_HEAL_REDUCTION/10:g}%#n，持续#G{rounds}#n回合。')
     elif sid==6140:
@@ -186,6 +188,9 @@ def local_spell_description(meta, actor):
         else:
             text=(targets+f'可复活倒地目标，基础治疗和气血上限恢复均为#G{base}#n点，'
                   '另恢复目标最大法力的#G25%#n。')
+        chance = role_battle.STUNT_RULES['cleanse_chance_basis_points'][str(sid)] / 100
+        condition = '禁回蓝' if sid == 16 else '禁疗'
+        text += f'每个受术者有#G{chance:g}%#n机会先解除{condition}。'
     elif sid==6124:
         healing=role_battle.xuelong_heal_rate(actor)/10
         text=(targets+f'按目标最大气血的#G{healing:g}%#n计算基础治疗，单次回血最多#R20000#n。'
@@ -200,7 +205,9 @@ def local_spell_description(meta, actor):
         text=(targets+f'蛊术持续#G5#n回合。对无抗性怪物，物攻反噬#G{physical}#n，'
               f'施法反噬#G{spell}#n。每个中蛊目标有#G{rate:g}%#n机会被禁用物品#G{rounds}#n回合。')
     elif sid==56:
-        text=targets+f'提高角色仙法基础伤害#G20%#n，持续#G{rounds}#n回合。'
+        power = role_battle.STUNT_ELEMENT_POWER / 10
+        text=(targets+f'人物仙法、守护仙法特技与仙法类内丹伤害提高#G{power:g}%#n，'
+              f'持续#G{rounds}#n回合。')
     elif sid==66:
         defense=200+actor.get('level',1)
         text=(targets+f'降低封、混、睡抗性#G200#n点和四系仙法抗性#G200#n点，'
@@ -212,16 +219,19 @@ def local_spell_description(meta, actor):
         effect='混乱' if sid==86 else '只能待机'
         text=targets+f'命中后使对方#G{effect}#n，持续#G{role_battle.CONTROL_ROUNDS}#n回合。'
     elif sid==116:
-        text=targets+'法力上限越高、已损失气血越多，伤害越高；速度越高，伤害越低。'
+        thresholds = role_battle.STUNT_RULES['desperate_targets']['hp_percent_lte']
+        text=targets+f'气血降至#G{thresholds[0]}%#n和#G{thresholds[1]}%#n时各增加一个目标。'
+        text+='法力上限越高、已损失气血越多，伤害越高。速度越高，伤害越低。'
         if all(key in actor for key in ('mpmax','hpmax','hp')):
             text+=f'当前状态下的基础伤害为#G{role_battle.desperate_damage(actor)}#n点。'
     elif sid in (26,36,106,1701,1702,1703,1704,1705,1706,6036,6105):
-        scale=role_battle.physical_spell_scale(meta)/10
+        scale=role_battle.physical_spell_scale(meta, familiar(actor, sid))/1000
         if sid==36 and role_battle.level(actor,7021):
             targets='可攻击#G2#n个目标。'
         text=targets+f'目标防御扣减前，基础倍率为攻击力的#G{scale:g}%#n。'
         if sid==26:
-            text+='造成伤害前尝试解除目标的混乱。'
+            chance = role_battle.STUNT_RULES['cleanse_chance_basis_points']['26'] / 100
+            text+=f'造成伤害前有#G{chance:g}%#n机会解除目标的混乱。'
         elif sid in (36,1702,1704):
             hits=3 if sid==36 else 2
             text+=f'连续攻击#G{hits}#n次。'
@@ -231,6 +241,11 @@ def local_spell_description(meta, actor):
             text+=(f'消耗所有棍势，基础1次，每点棍势追加1次。命中后封魂概率为'
                    f'#G{role_battle.STICK_SEAL_RATE/10:g}%#n，单次伤害低于'
                    f'#G{role_battle.STICK_SEAL_DAMAGE}#n时减半。')
+        if sid in (36, 106):
+            multiplier = role_battle.physical_stunt_hit_multiplier(actor, sid)
+            training_floor = role_battle.STUNT_RULES['physical_hit']['after_practice']
+            text += (f'当前实际命中率为原命中率的#G{multiplier/10:g}%#n。'
+                     f'熟练度超过#G{training_floor}#n后提高命中率。')
         if 1701<=sid<=1705:
             text+='施放后积累1点棍势。'
     elif sid==1710:

@@ -1,7 +1,7 @@
 {
   "source": "client-946/resource/configs.wdf#info/info_scene.lua",
   "source_sha256": "2d49ff996844c4130fc54ee83bbe632e4f79de1ecb4fd923d3059076daa2a19e",
-  "coordinates_source": "本机规则，在客户端地形文件核对可行走格",
+  "coordinates_source": "两仪之阴进场落点据 724 香雪海实录，其余为本机配置；在客户端地形文件核对可行走格",
   "scenes": {
     "8085": {
       "scene_name": "两仪之阳",
@@ -13,6 +13,18 @@
       "auto_walk": 1,
       "show_in_worldmap": 0,
       "arrival": [59, 20]
+    },
+    "8086": {
+      "scene_name": "两仪之阴",
+      "map_id": 8059,
+      "width": 1589,
+      "height": 1176,
+      "is_smap": 1,
+      "smap": 8059,
+      "auto_walk": 1,
+      "show_in_worldmap": 0,
+      "music_i": 2013,
+      "arrival": [46, 13]
     },
     "8716": {
       "scene_name": "朱紫国",

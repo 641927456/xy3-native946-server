@@ -41,7 +41,7 @@ for _kind,_meta in {**REFINEMENT_DATA['materials'],**REFINEMENT_DATA['fashion_it
 from native946_nice_ids import ITEMS as NICE_ID_ITEMS
 DATA['items'].update(NICE_ID_ITEMS)
 import native946_mall_mounts as _mounts
-if getattr(_mounts,'REFERENCE_WIRE_VERSION',0)<4:
+if getattr(_mounts,'REFERENCE_WIRE_VERSION',0)<5:
     from importlib import reload as _reload
     _reload(_mounts)
 DATA['items'].update(_mounts.ITEMS)
@@ -222,8 +222,10 @@ def appearance(db,cid):
     values.update(left_totem=totem if 'totem:'+str(totem) in saved else 0,right_totem=0)
     if 1 <= ride <= len(USE_DATA['mounts']) and 'mount:'+str(ride) in saved:
         from native946_mall_mounts import equipped_colors
+        from native946_mount_growth import mount_colors
         values['mount_shape']=USE_DATA['mounts'][ride-1]['shape']
-        values.update(zip(('hcolor1','hcolor2','hcolor3'),equipped_colors(saved,ride)))
+        values['_mount_ride_expires'] = saved[f'mount:{ride}']['expires']
+        values.update(zip(('hcolor1','hcolor2','hcolor3'),mount_colors(db,cid,saved,ride,equipped_colors)))
         if dye := saved.get(f'mount_random_dye:{ride}'):
             values['_mount_dye_expires'] = dye['expires']
     # Timed transformations supersede wearable models, with the saved normal
@@ -305,7 +307,8 @@ class Cosmetics:
         previous=getattr(self.g,'_published_cosmetic_appearance',None)
         stage_changed=previous is not None and any(
             previous.get(key,0)!=a[key] for key in ('rei','fly','feng','jing'))
-        recreate=recreate or stage_changed
+        mount_changed = previous is not None and previous.get('mount_shape') != a.get('mount_shape')
+        recreate=recreate or stage_changed or mount_changed
         values=[c['id'],a['shape'],a['weapon_idx'],a['weapon_color'],0,*[a['color'+str(i)] for i in (1,2,3)],*[a[k] for k in ['hat_id','suit_id','cloak_id','charm_nimbus','charm_head','charm_shoulder']]]
         result=(packet(1620,['number']+['byte']*5,[c['id'],a['weapon_idx'],a['weapon_color'],*[a['color'+str(i)] for i in (1,2,3)]]),
                 packet(2501,['number']*4+['byte']*4+['number']*6,values),

@@ -6,29 +6,24 @@ from native946_codec import packet, text_notice
 from native946_innate_training import STAGE_NAMES, effective_training, skill_level_cap, skill_promotion
 from native946_innate_training import stage_flags, training_stage
 from native946_mall_uses import consume, features
+from native946_mount_growth import MountGrowth, SPECIAL, WATER_BEAST, available, control_rows, progress
 from native946_neidan import threshold
 
 
-WIRE_VERSION = 2
-MOUNT = 18  # 避水金睛兽
-DIRECTION = 1  # 怒吼，解锁撼山和仙音需先培养坐骑本身。
-# 946 info/info_skill.lua 与怒吼的五个可携带技能（1301–1305）。
-SKILLS = (
-    (4065, '晓梦迷蝶', 1, '物理攻击时，有几率使对手陷入混乱状态。'),
-    (4066, '烈刃惊魂', 2, '物理攻击时，有几率施放一个震摄法术。'),
-    (4067, '灵刃封喉', 3, '物理攻击时，有几率将对方一击必杀。'),
-    (4068, '幽刃蚀骨', 4, '物理攻击时，有几率施放一个毒系法术。'),
-    (4069, '作壁上观', 5, '物理攻击时，有几率使对手陷入脱离战斗状态。'),
-)
-SELECTABLE = frozenset(skill for skill, *_ in SKILLS)
+WIRE_VERSION = 3
+MOUNT = WATER_BEAST
+DIRECTION = 1
+SKILLS = {direction: tuple((row['id'], row['name'], row['race'], row['desc']) for row in rows)
+          for direction, rows in SPECIAL.items()}
+SELECTABLE = {direction: frozenset(skill for skill, *_ in rows) for direction, rows in SKILLS.items()}
 REBORN = 768
 CHANGE = 4753
 MEDICINE = 45792  # 大圣膏
 MEDICINE_EXPERIENCE = 500_000
 MEDICINE_DAILY_LIMIT = 25  # 946 道具说明的基础额度。
 GAME_TIMEZONE = timezone(timedelta(hours=8))
-WRITES = {REBORN, 2308, CHANGE}
-REQUESTS = WRITES | {2293, 2294, 2306, 2316}
+WRITES = {2287, 2305, REBORN, 2308, CHANGE}
+REQUESTS = WRITES | {2316}
 
 
 def schema(db):
@@ -51,30 +46,32 @@ def schema(db):
 def load_controls(db, cid):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='native_mount_guardians'").fetchone():
         return {}
-    if f'mount:{MOUNT}' not in features(db, cid):
-        return {}
     from native946_guardian_chamber import AVAILABLE
 
-    return {r['summon_id']: dict(r) for r in db.execute(
-        'SELECT g.summon_id,g.first_skill,g.second_skill FROM native_mount_guardians AS g '
-        'WHERE g.character_id=? AND g.mount=? AND g.direction=? AND g.summon_id IN '
+    inventory = features(db, cid)
+    record = progress(db, cid)
+    rows = db.execute(
+        'SELECT g.summon_id,g.mount,g.direction,g.first_skill,g.second_skill FROM native_mount_guardians AS g '
+        'WHERE g.character_id=? AND g.summon_id IN '
         '(SELECT id FROM summons WHERE character_id=? AND ' + AVAILABLE + ')',
-        (cid, MOUNT, DIRECTION, cid))}
+        (cid, cid))
+    return {row['summon_id']: dict(row) for row in rows
+            if f"mount:{row['mount']}" in inventory and row['direction'] in available(record, row['mount'])}
 
 
-def load_training(db, cid):
+def load_training(db, cid, direction=DIRECTION):
     saved = {}
     for row in db.execute('SELECT skill,stage,level,experience FROM native_mount_stunts '
-                          'WHERE character_id=? AND mount=? AND direction=?', (cid, MOUNT, DIRECTION)):
+                          'WHERE character_id=? AND mount=? AND direction=?', (cid, MOUNT, direction)):
         saved[row['skill']] = dict(level=row['level'], experience=row['experience'], **stage_flags(row['stage']))
-    return {skill: saved.get(skill, dict(level=1, experience=0, **stage_flags(0))) for skill, *_ in SKILLS}
+    return {skill: saved.get(skill, dict(level=1, experience=0, **stage_flags(0))) for skill, *_ in SKILLS[direction]}
 
 
-def store_training(db, cid, skill, record):
+def store_training(db, cid, skill, record, direction=DIRECTION):
     db.execute('INSERT INTO native_mount_stunts VALUES(?,?,?,?,?,?,?) '
                'ON CONFLICT(character_id,mount,direction,skill) DO UPDATE SET '
                'stage=excluded.stage,level=excluded.level,experience=excluded.experience',
-               (cid, MOUNT, DIRECTION, skill, training_stage(record), record['level'], record['experience']))
+               (cid, MOUNT, direction, skill, training_stage(record), record['level'], record['experience']))
 
 
 def add_experience(record, pet, amount):
@@ -97,12 +94,13 @@ def add_experience(record, pet, amount):
 
 def panel(db, cid, pet):
     control = load_controls(db, cid).get(pet['id'])
-    if not control:
+    if not control or control['mount'] != MOUNT:
         return [], 0
+    direction = control['direction']
     selected = {control['first_skill'], control['second_skill']}
-    saved = load_training(db, cid)
+    saved = load_training(db, cid, direction)
     rows = []
-    for position, (skill, name, race, description) in enumerate(SKILLS, 1):
+    for position, (skill, name, race, description) in enumerate(SKILLS[direction], 1):
         record = saved[skill]
         shown = effective_training(pet, record)
         stage = training_stage(shown)
@@ -117,7 +115,7 @@ def panel(db, cid, pet):
                          grade=shown['level'], rei=shown['rebirth'], fly=shown['ascension'],
                          stuntexp=shown['experience'] if can_train else 0, stuntexp_next=next_exp,
                          name=name, desc=desc, race=race))
-    return rows, DIRECTION
+    return rows, direction
 
 
 class MountStunts:
@@ -129,42 +127,21 @@ class MountStunts:
     def bound(self, sid):
         with self.p.transaction(write=False) as db:
             self.s._owned(db, sid)
-            return packet(712, ['number', 'byte'], [sid, int(sid in load_controls(db, self.p.cid))])
+            binding = load_controls(db, self.p.cid).get(sid)
+            return packet(712, ['number', 'byte'], [sid, int(bool(binding and binding['mount'] == MOUNT))])
 
     def control_list(self, mid, mount=0, direction=0):
-        with self.p.transaction(write=False) as db:
-            controls = load_controls(db, self.p.cid)
-            pets = self.s.snapshot()
-            rows = [dict(summon_id=s['id'], summon_type=s['type'], summon_name=s['name'],
-                         summon_honest=s['honesty'], ctrl_zuoqi=MOUNT if s['id'] in controls else 0,
-                         ctrl_lingfu=DIRECTION if s['id'] in controls else 0) for s in pets]
+        rows = control_rows(self.game)
         if mid in (2270, 2273):
             return packet(mid, ['number', 'number', ('array', 'zq_ctrl_summon')], [mount, direction, rows])
+        pets = self.s.snapshot()
         return packet(2274, [('array', 'zq_ctrl_summon'), ('array', 'number'), 'number', ('array', 'byte')],
                       [rows, [s['id'] for s in pets if s['fight']], 0, [s['show'] for s in pets]])
 
-    def require_mount(self, db, mount, direction=DIRECTION):
-        if mount != MOUNT or direction != DIRECTION:
-            raise ValueError('此坐骑或灵符方向的降魔神技培养尚未开放。')
-        owned = features(db, self.p.cid)
-        if f'mount:{MOUNT}' not in owned:
-            raise ValueError('请先取得避水金睛兽。')
-        return owned
-
-    def mount_panel(self, mount, direction=None):
-        with self.p.transaction(write=False) as db:
-            owned = self.require_mount(db, mount, DIRECTION if direction is None else direction)
-            if direction is None:
-                riding = int(owned.get('ride', {}).get('value') == mount)
-                return packet(2260, ['number', 'number', ('array', 'number'), 'number', 'byte', ('array', 'byte')],
-                              [mount, riding, [DIRECTION], DIRECTION, 0, [0, 0, 0]])
-            controls = load_controls(db, self.p.cid)
-            pets = [s for s in self.s.snapshot() if s['id'] in controls]
-            rows = [dict(summon_id=s['id'], summon_type=s['type'], summon_name=s['name'],
-                         summon_honest=s['honesty'], ctrl_zuoqi=mount, ctrl_lingfu=direction) for s in pets]
-            return packet(2261, ['number', 'number', 'number', 'fu_info', ('array', 'zq_skill_info'),
-                                 ('array', 'zq_ctrl_summon'), 'number', 'string', 'number', 'number', 'byte', 'number'],
-                          [mount, direction, 1, {}, [], rows, 0, '', 0, 0, 0, 2])
+    def require_mount(self, db, mount, direction):
+        growth = MountGrowth(self.game)
+        growth.owned(db, mount)
+        return growth.require(progress(db, self.p.cid), mount, direction)
 
     def refresh_skills(self, sid, notice, *, experience_spent=False):
         return self.game.defer_packets(lambda: (
@@ -175,32 +152,37 @@ class MountStunts:
         if enabled not in (0, 1):
             raise ValueError('管制操作无效。')
         with self.p.transaction() as db:
-            self.require_mount(db, mount, direction)
+            fu = self.require_mount(db, mount, direction)
             self.s._owned(db, sid)
             schema(db)
             if enabled:
                 controls = load_controls(db, self.p.cid)
-                if sid not in controls and len(controls) >= 2:
-                    raise ValueError('避水金睛兽的管制位置已满。')
+                assigned = sum(other != sid and (row['mount'], row['direction']) == (mount, direction)
+                               for other, row in controls.items())
+                if assigned >= 2 + int(fu.get('extra_slot', False)):
+                    raise ValueError('此灵符的管制位置已满。')
                 # A different owner, including after a trade, starts with a new selection.
                 db.execute('INSERT INTO native_mount_guardians(character_id,summon_id,mount,direction) VALUES(?,?,?,?) '
                            'ON CONFLICT(summon_id) DO UPDATE SET character_id=excluded.character_id,'
                            'mount=excluded.mount,direction=excluded.direction,first_skill=0,second_skill=0 '
-                           'WHERE native_mount_guardians.character_id!=excluded.character_id',
+                           'WHERE (native_mount_guardians.character_id,native_mount_guardians.mount,'
+                           'native_mount_guardians.direction)!=(excluded.character_id,excluded.mount,excluded.direction)',
                            (self.p.cid, sid, mount, direction))
             else:
-                db.execute('DELETE FROM native_mount_guardians WHERE summon_id=? AND character_id=?',
-                           (sid, self.p.cid))
+                db.execute('DELETE FROM native_mount_guardians WHERE summon_id=? AND character_id=? '
+                           'AND mount=? AND direction=?', (sid, self.p.cid, mount, direction))
         return self.game.defer_packets(lambda: (self.control_list(2270, mount, direction),
-                                                  self.bound(sid), self.s.stunt_packet(sid)))
+                                                self.bound(sid), self.s.stunt_packet(sid), *self.s.info_packets(sid)))
 
     def change(self, sid, skills):
-        if len(skills) != 2 or len(set(skills)) != 2 or not SELECTABLE.issuperset(skills):
-            raise ValueError('请选择两种不同的可携带降魔神技。')
         with self.p.transaction() as db:
             self.s._owned(db, sid)
-            if sid not in load_controls(db, self.p.cid):
+            binding = load_controls(db, self.p.cid).get(sid)
+            if not binding or binding['mount'] != MOUNT:
                 raise ValueError('请先用避水金睛兽管制这只守护。')
+            valid = SELECTABLE[binding['direction']]
+            if len(skills) != 2 or len(set(skills)) != 2 or not valid.issuperset(skills):
+                raise ValueError('请选择该方向的两种不同降魔神技。')
             db.execute('UPDATE native_mount_guardians SET first_skill=?,second_skill=? '
                        'WHERE character_id=? AND summon_id=?', (*sorted(skills), self.p.cid, sid))
         return self.refresh_skills(sid, '已经更新此守护携带的降魔神技。')
@@ -208,9 +190,11 @@ class MountStunts:
     def promote(self, sid, skill):
         with self.p.transaction() as db:
             pet = self.s._owned(db, sid)
-            if sid not in load_controls(db, self.p.cid):
+            binding = load_controls(db, self.p.cid).get(sid)
+            if not binding or binding['mount'] != MOUNT:
                 raise ValueError('请先用避水金睛兽管制这只守护。')
-            training = load_training(db, self.p.cid).get(skill)
+            direction = binding['direction']
+            training = load_training(db, self.p.cid, direction).get(skill)
             if training is None:
                 raise ValueError('此技能不属于当前坐骑方向。')
             stage = training_stage(training)
@@ -225,7 +209,7 @@ class MountStunts:
                 raise ValueError(f'降魔神技须达到{STAGE_NAMES[stage]}{cap}级才能升阶。')
             changes, cost = skill_promotion(pet, training, (772, 772, 771, 770)[stage])
             training.update(changes)
-            store_training(db, self.p.cid, skill, training)
+            store_training(db, self.p.cid, skill, training, direction)
             db.execute('UPDATE summons SET experience=experience-? WHERE id=?', (cost, sid))
         return self.refresh_skills(sid, f'降魔神技已升至{STAGE_NAMES[stage + 1]}。', experience_spent=True)
 
@@ -245,16 +229,17 @@ class MountStunts:
                 fighting = db.execute('SELECT id FROM summons WHERE character_id=? AND fight=1', (cid,)).fetchone()
                 target = fighting['id'] if fighting else 0
             pet = self.s._owned(db, target) if target else None
-            if target not in controls:
+            control = controls.get(target)
+            if not control or control['mount'] != MOUNT or not pet['fight']:
                 raise ValueError('请让避水金睛兽管制的守护出战后使用大圣膏。')
-            control = controls[target]
+            direction = control['direction']
             if not control['first_skill'] or not control['second_skill']:
                 raise ValueError('请先为该守护选择两个降魔神技。')
             used = db.execute('SELECT used FROM native_mount_stunt_medicine WHERE character_id=? AND day=?',
                               (cid, day)).fetchone()
             if used and used['used'] >= MEDICINE_DAILY_LIMIT:
                 raise ValueError('今日已达到大圣膏的使用上限。')
-            saved = load_training(db, cid)
+            saved = load_training(db, cid, direction)
             selected = (control['first_skill'], control['second_skill'])
             # 先培养携带的技能。组内按原生面板的技能顺序承接剩余经验。
             order = (*selected, *(skill for skill in saved if skill not in selected))
@@ -266,7 +251,7 @@ class MountStunts:
                 credited = add_experience(record, pet, remaining)
                 if credited:
                     remaining -= credited
-                    store_training(db, cid, skill, record)
+                    store_training(db, cid, skill, record, direction)
             if remaining == MEDICINE_EXPERIENCE:
                 raise ValueError('当前守护的降魔神技均已达到可培养上限。')
             consume(db, item)
@@ -294,17 +279,18 @@ class MountStunts:
             arguments = [reader.integer() for _ in range(4)]
             reader.finish()
             return self.set_control(*arguments)
-        if mid == 2306:
-            direction = reader.integer()
-            reader.finish()
-            return self.mount_panel(MOUNT, direction)
-        mount = reader.integer()
-        direction = reader.integer() if mid != 2293 else None
-        if mid == 2294:
-            reader.integer()  # previously viewed direction
+        mount, direction = reader.integer(), reader.integer()
         reader.finish()
-        if mid == 2316:
+        if mid in (2287, 2305):
+            from native946_mount_growth import selected
+            sid = direction
             with self.p.transaction(write=False) as db:
-                self.require_mount(db, mount, direction)
-            return self.control_list(2273, mount, direction)
-        return self.mount_panel(mount, direction)
+                record = progress(db, self.p.cid)
+                binding = load_controls(db, self.p.cid).get(sid) if mid == 2305 else None
+            direction = binding['direction'] if binding and binding['mount'] == mount else selected(record, mount)
+            if not direction:
+                raise ValueError('请先装备要用来管制守护的灵符。')
+            return self.set_control(mount, direction, int(mid == 2287), sid)
+        with self.p.transaction(write=False) as db:
+            self.require_mount(db, mount, direction)
+        return self.control_list(2273, mount, direction)

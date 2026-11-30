@@ -20,6 +20,11 @@ def values(pet,row):
                 proc_per_mille=level*(RULE['fire_critical_per_skill_level_tenths'] if row['skill']==338 else RULE['wind_repeat_per_skill_level_tenths'] if row['skill']==339 else 0))
 
 def prepared(pet,skill):
+    from native946_mount_combat import active_rule as mount_rule
+    if rule := mount_rule(pet, skill):
+        if pet['mp'] < rule['mana']:
+            raise InsufficientGuardianMana()
+        return rule
     from native946_neidan_legacy import active_rule as pill_rule
     if rule:=pill_rule(pet,skill):return rule
     from native946_guardian_stunts import active_rule as staged_rule
@@ -45,6 +50,8 @@ def target_side(rule):
 
 
 def validate_target(actor,target,fighters,rule):
+    from native946_innate_effects import has as has_innate
+
     if not target:return
     selected=fighters.get(target)
     side=target_side(rule)
@@ -55,7 +62,9 @@ def validate_target(actor,target,fighters,rule):
         raise ValueError('请选择符合该特技要求的目标。')
     if selected['hp']<=0 and not ((rule.get('revive') or rule.get('revive_heal')) and ally):
         raise ValueError('请选择仍在场的战斗目标。')
-    if rule.get('transfer_hp') and selected['id']==actor['id']:
+    if not ally and selected.get('invisible') and not (actor.get('role_reveal') or has_innate(actor, 4733)):
+        raise ValueError('目标当前处于隐身状态。')
+    if (rule.get('transfer_hp') or rule.get('transfer_mana')) and selected['id']==actor['id']:
         raise ValueError('请选择其他友方单位。')
 
 def combat_skills(pet):
@@ -70,6 +79,8 @@ def combat_skills(pet):
     result.extend(row for row in innate_combat_skills(pet) if row['skill_id'] not in existing)
     result.extend(pill_combat_skills(pet))
     result.extend(staged_combat_skills(pet))
+    from native946_mount_combat import cast_list as mount_combat_skills
+    result.extend(mount_combat_skills(pet))
     return result
 
 def skills_packet(pet):return packet(2149,['number',('array','attack_skill_info')],[pet['id'],combat_skills(pet)])

@@ -98,7 +98,7 @@ def moved(game,before,after):
 class WildBattle:
     charge_guardian_participation_on_retreat = True
 
-    def __init__(self,leader,games,zone):
+    def __init__(self,leader,games,zone,*,sparring=False):
         from native946_role_battle import INPUT_SECONDS
         from native946_world import world
         self.service=leader.party_service;self.database=leader.characters.database
@@ -107,10 +107,17 @@ class WildBattle:
             self.zone['battle_map'] = world().battle_map(leader.character['map_id'])
         self.games={g.character['id']:g for g in games};self.leader=leader.character['id']
         self.state=dict(phase='input',round=1,orders={},input_ended={cid:set() for cid in self.games},acks=set(),fighters={},participants={},used={},deadline=monotonic()+INPUT_SECONDS,victory=False,settled=False)
+        self.sparring = sparring
         for position,g in enumerate(games,1):
             cid=g.character['id'];s=g.progression.snapshot()
-            if s['hp']<=0:raise ValueError('队伍中有角色气血不足，无法进入野外战斗。')
-            hero=dict(s,id=cid,name=g.character['name'],type=g.character['role_id'],owner=cid,kind='hero',camp=4,slot=position)
+            camp = 4
+            if sparring:
+                camp = 4 if cid == self.leader else 3
+                position = 1
+                s.update(hp=s['hpmax'], mp=s['mpmax'])
+            elif s['hp']<=0:
+                raise ValueError('队伍中有角色气血不足，无法进入野外战斗。')
+            hero=dict(s,id=cid,name=g.character['name'],type=g.character['role_id'],owner=cid,kind='hero',camp=camp,slot=position)
             self.state['fighters'][cid]=hero;self.state['participants'][cid]={};self.state['used'][cid]=set()
             pet=g.summons.active()
             if pet and pet['hp']>0 and pet['honesty']>=50:self.add_pet(g,pet,position+5)
@@ -142,11 +149,11 @@ class WildBattle:
                                              exit_on_defeat=type(self) is WildBattle or zone.get('immediate_defeat',False))
         # No actor is published until the full roster has been validated.
         from native946_lineups import configure as configure_lineup
-        configure_lineup(self)
+        if not sparring:configure_lineup(self)
         from native946_zhuziguo_bell import configure
         configure(self)
         from native946_race_fabao_battle import initialize
-        initialize(self.state,self.state['fighters'],self.games)
+        if not sparring:initialize(self.state,self.state['fighters'],self.games)
         for cid,g in self.games.items():
             self.service.battles[cid]=self;g._wild_battle=self
             g.dialog_open=False;g.dialog_actions=[];g.dialog_npc=None
@@ -154,7 +161,8 @@ class WildBattle:
 
     def add_pet(self,game,pet,slot):
         cid=game.character['id'];fid=pet['id']
-        actor=dict(pet,id=fid,owner=cid,kind='pet',camp=4,slot=slot,removed=False)
+        camp = self.state['fighters'][cid]['camp']
+        actor=dict(pet,id=fid,owner=cid,kind='pet',camp=camp,slot=slot,removed=False)
         from native946_lineups import summon_enter
         summon_enter(self,actor)
         self.state['fighters'][fid]=actor;self.state['participants'][cid][fid]=actor;self.state['used'][cid].add(fid)
@@ -164,6 +172,22 @@ class WildBattle:
 
     def enemies(self):return [f for f in self.state['fighters'].values() if f['kind']=='enemy' and f['hp']>0 and not f.get('removed')]
     def allies(self):return [f for f in self.state['fighters'].values() if f['camp']==4 and f['hp']>0 and not f.get('removed')]
+    def hostile_fighters(self, hero):
+        return [f for f in self.state['fighters'].values() if f['kind']=='enemy']
+
+    def opponents(self, actor):
+        return [f for f in self.hostile_fighters(actor) if f['hp']>0 and not f.get('removed')]
+
+    def input_end_fighters(self, cid):
+        return self.allies()
+
+    def round_outcome(self, training_complete, after_round):
+        defeat = not training_complete and not self.allies()
+        return training_complete or (not self.enemies() and (not after_round or not defeat)), defeat
+
+    def client_camp(self, viewer, fighter):
+        return fighter['camp']
+
     def required(self):
         from native946_combat_control import can_select_order
         return {f['id'] for f in self.allies() if f['kind'] in ('hero','pet') and can_select_order(f,self.state['round'])}
@@ -200,12 +224,13 @@ class WildBattle:
     def project(self):
         for cid,g in self.games.items():
             h=self.state['fighters'][cid];pet=self.current_pet(cid)
-            enemy=self.enemies();target=enemy[0] if enemy else None
+            opponents=self.hostile_fighters(h)
+            target=next(iter(self.opponents(h)),None)
             g.battle=dict(kind='wild',id=self.id,phase=self.state['phase'],round=self.state['round'],
                           hp=h['hp'],hpmax=h['hpmax'],mp=h['mp'],mpmax=h['mpmax'],pet=deepcopy(pet),
-                          enemy_hp=sum(e['hp'] for e in enemy),enemy_hpmax=sum(f['hpmax'] for f in self.state['fighters'].values() if f['kind']=='enemy'),
+                          enemy_hp=sum(e['hp'] for e in self.opponents(h)),enemy_hpmax=sum(f['hpmax'] for f in opponents),
                           target_id=target['id'] if target else 0,orders=deepcopy(self.state['orders']),victory=self.state['victory'],
-                          enemies=[deepcopy(f) for f in self.state['fighters'].values() if f['kind']=='enemy'],
+                          enemies=deepcopy(opponents),
                           participants=deepcopy(self.state['participants'][cid]),team_members=list(self.games),input_deadline=self.state['deadline'])
             if self.state.get('zhuziguo_bell'):
                 bell=self.state['zhuziguo_bell']
@@ -231,11 +256,12 @@ class WildBattle:
                 packet(2171,['number','number','number','byte','number','string','number','number','number',('array','weapon2_skill')],
                        [self.zone['battle_map'],formation['enemy'],formation['own'],0,
                         formation['level'],formation['leader'],0,formation['enhance'],formation['officer'],[]])]
-        result.extend(battle_packets(self))
+        if not self.sparring:result.extend(battle_packets(self))
         for f in self.state['fighters'].values():
             if f.get('removed'):continue
             if f['kind']=='shadow':continue
-            result.append(game.fighter(f['id'],f['type'],f['name'],f['camp'],1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level']))
+            camp = self.client_camp(cid, f)
+            result.append(game.fighter(f['id'],f['type'],f['name'],camp,1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level']))
             result.append(game.battle_vitals_packet(f))
             if f['kind']=='hero':
                 from native946_role_battle import fighter_entry
@@ -244,7 +270,7 @@ class WildBattle:
             if f.get('kind')=='shadow' and not f.get('removed') and f['hp']>0:
                 result.append(packet(2129,['number','number','string','string','number','number','number'],[f['id'],f['shadow_owner'],f['name'],'魔影',f['type'],0,0]))
                 result.append(game.battle_vitals_packet(f))
-        from native946_role_battle import control_status_packets
+        from native946_role_battle import control_status_packets, skill_cooldown_packet
         for f in self.state['fighters'].values():
             if not f.get('removed'):result.extend(control_status_packets(f,self.state['round']))
         result.extend(Cosmetics(game).enter_effects([f['id'] for f in self.state['fighters'].values() if f['kind']=='hero']))
@@ -252,6 +278,11 @@ class WildBattle:
         if pet:
             from native946_guardian_magic import skills_packet
             result.append(skills_packet(pet))
+        completed_round = self.state['round'] - (self.state['phase'] == 'input')
+        for f in (self.state['fighters'][cid], pet):
+            if f and any(until > completed_round for until in f.get('role_forbidden', {}).values()):
+                if update := skill_cooldown_packet(f, completed_round):
+                    result.append(update)
         from native946_zhuziguo_bell import entry as bell_entry
         result.extend(bell_entry(self.state))
         from native946_race_fabao_battle import view as artifact_view
@@ -309,9 +340,9 @@ class WildBattle:
         if actor is None or actor['hp']<=0 or actor.get('removed'):raise ValueError('该战斗单位当前不能行动。')
         return actor
 
-    def target(self,fid):
-        enemies=self.enemies()
-        if fid==0:return enemies[0] if enemies else None
+    def target(self,actor,fid):
+        enemies=self.opponents(actor)
+        if fid==0 and enemies:return enemies[0]
         enemy=next((f for f in enemies if f['id']==fid),None)
         if enemy is None:raise ValueError('请选择当前仍在场的敌方目标。')
         return enemy
@@ -319,14 +350,15 @@ class WildBattle:
     def recover_spell_target(self,actor,target):
         # F5 and manual casts use the same packet. An old encounter slot is
         # identifiable by the range the local server reserves for enemies.
-        if len(self.games)<2 or not ENEMY_BASE<=target<ENEMY_BASE+ENEMY_SLOTS:
-            return target
-        selected=self.state['fighters'].get(target)
-        if selected and (selected['kind']!='enemy' or (selected['hp']>0 and not selected.get('removed'))):
-            return target
+        if target:
+            if len(self.games)<2 or not ENEMY_BASE<=target<ENEMY_BASE+ENEMY_SLOTS:
+                return target
+            selected=self.state['fighters'].get(target)
+            if selected and (selected['kind']!='enemy' or (selected['hp']>0 and not selected.get('removed'))):
+                return target
         from native946_innate_effects import has as has_innate
         reveal=actor.get('role_reveal') or (actor['kind']=='pet' and has_innate(actor,4733))
-        return next((enemy['id'] for enemy in self.enemies() if not enemy.get('invisible') or reveal),target)
+        return next((enemy['id'] for enemy in self.opponents(actor) if not enemy.get('invisible') or reveal),target)
 
     def can_direct(self, cid, team):
         member_ids = {member['character_id'] for member in team['members']}
@@ -469,17 +501,18 @@ class WildBattle:
                 order=dict(kind='medicine',item_id=item,target=target,owner=cid,display_item_type=row['type'])
             elif operation==9:
                 from native946_guardian_magic import InsufficientGuardianMana,prepared,target_side,validate_target
-                from native946_role_battle import InsufficientHeroMana,validate_order,profile,FRIENDLY
+                from native946_role_battle import InsufficientHeroMana,validate_order,validate_spell_status,profile,FRIENDLY
                 friendly=actor['kind']=='hero' and (profile(item) or {}).get('family') in FRIENDLY
                 try:
                     if actor['kind']=='pet':
+                        validate_spell_status(actor, item, state['round'])
                         v=prepared(actor,item)
-                        if target_side(v)=='enemy':target=self.recover_spell_target(actor,target)
+                        if target and target_side(v)=='enemy':target=self.recover_spell_target(actor,target)
                         validate_target(actor,target,state['fighters'],v)
                         order=dict(kind='attack',target=target,skill=item,guardian_skill=item,mana=v['mana'])
                     else:
                         if not friendly:target=self.recover_spell_target(actor,target)
-                        if not target:target=actor['id'] if friendly else (self.enemies()[0]['id'] if self.enemies() else 0)
+                        if not target and friendly:target=actor['id']
                         order=validate_order(actor,item,target,state['fighters'])
                 except (InsufficientGuardianMana,InsufficientHeroMana):
                     selected=state['fighters'].get(target)
@@ -488,8 +521,9 @@ class WildBattle:
                     fallback_notice=notice(label+'法力不足，本次改用普通攻击。')
             else:raise ValueError('当前守护支持普通攻击、防御、用药和已接入的内丹被动。')
         if order['kind'] in ('attack','capture') and not (order.get('skill_id') or order.get('guardian_skill')):
-            enemy=self.target(order['target']);order['target']=enemy['id']
+            enemy=self.target(actor,order['target']);order['target']=enemy['id']
             if order['kind']=='capture':
+                if enemy['kind']!='enemy':raise ValueError('不能捕捉其他玩家或他的守护。')
                 kind=enemy['guardian_type'];native=DATA['species'].get(str(kind))
                 if native is None:raise ValueError('该敌方单位不是可捕捉守护。')
                 hero = game.progression.snapshot()
@@ -562,7 +596,7 @@ class WildBattle:
             self.add_pet(g,incoming,hero['slot']+5);hero['role_summon_round']=self.state['round']
             actor=self.current_pet(cid)
             actor['role_special_entry']=True
-            result.append(g.fighter(actor['id'],actor['type'],actor['name'],4,3,actor['slot'],actor['level'],mid=2128))
+            result.append(g.fighter(actor['id'],actor['type'],actor['name'],actor['camp'],3,actor['slot'],actor['level'],mid=2128))
             result.append(g.battle_vitals_packet(actor))
             from native946_guardian_magic import skills_packet
             result.append(skills_packet(actor))
@@ -683,6 +717,11 @@ class WildBattle:
             inserted=db.execute('INSERT OR IGNORE INTO native_encounter_rewards VALUES(?,?,?)',(self.id,cid,json.dumps(reward,ensure_ascii=False))).rowcount
             if inserted:
                 g.characters.settle_battle(g.character['owner'],cid,'wild:'+self.id+':'+str(cid),victory,experience=xp,gold=gold,advance_quest=False)
+                if victory and levels:
+                    from native946_mount_growth import battle_progress as mount_progress
+                    mount = mount_progress(db, cid, g.character['map_id'], self.current_pet(cid))
+                    if mount:
+                        reward['mount'] = mount
                 g.auto_level()
                 if practice:
                     db.execute('UPDATE learned_skills SET rank=rank+? WHERE character_id=? AND skill_id=?',
@@ -694,6 +733,7 @@ class WildBattle:
                                      stunt_experience=base if stunt_exp is None else stunt_exp)
                 if drops:
                     reward['loot_delivery'] = award(db, g.progression, self.id, drops, offline=self.service.online(cid) is None)
+                if drops or 'mount' in reward:
                     db.execute('UPDATE native_encounter_rewards SET payload=? WHERE battle_id=? AND character_id=?',
                                (json.dumps(reward,ensure_ascii=False),self.id,cid))
             else:
@@ -756,9 +796,11 @@ class WildBattle:
                 extra=self.state['extra_orders'].setdefault(actor_id,[])
                 if not extra:extra.append(deepcopy(self.state['orders'][actor_id]))
         # Assign timeout targets on the server, never trust client zero IDs.
-        from native946_zhuziguo_bell import all_orders
-        for order in all_orders(self.state):
-            if order['kind']=='attack' and order['target']==0:order['target']=self.enemies()[0]['id']
+        for fid, fighter in self.state['fighters'].items():
+            for order in self.actor_orders(fid):
+                if order['kind']=='attack' and order['target']==0:
+                    target=next(iter(self.opponents(fighter)),None)
+                    if target:order['target']=target['id']
         try:self.resolve()
         except BaseException:self.state=prior;self.project();raise
 
@@ -777,6 +819,11 @@ class WildBattle:
                                         highlighted=self.games[cid].character['map_id'] == 2024)
         if practice := reward.get('school_practice'):
             lines.append(f'师门技能#G{practice["name"]}#n获得#G{practice["amount"]}#n熟练度。')
+        if mount := reward.get('mount'):
+            if mount['opened']:
+                lines.append('灵符开光成功。')
+            if mount['experience'] or mount['practice']:
+                lines.append(f'获得#G{mount["experience"]}#n点灵符经验、#G{mount["practice"]}#n点熟练度。')
         # The native stack moves older boxes by the *new* box's height.
         # Send the short bonus first so the taller reward clears it.
         replies = []

@@ -53,7 +53,7 @@ ACCESSORY_RESISTS = {'抗隔山':'ReGeshan','抗解体':'ReJieti',
                      '抗分光':'ReFenguang','抗青面':'ReQingmian'}
 FLAT_SECONDARY.update({'抗风法':'ReWind','抗火法':'ReFire','抗水法':'ReWater','抗雷法':'ReThunder'})
 FLAT_SECONDARY.update({'回合回血':'EquipHpRegen','回合法力':'EquipMpRegen','回合回法':'EquipMpRegen',
-                       '抗毒伤害':'EquipRePoisonDamage','抗浩然':'ReHaoran',
+                       '抗毒伤害':'EquipRePoisonDamage','抗浩然':'ReHaoran','抗天涯':'ReTianya',
                        '抗小楼':'ReXiaolou','混乱反震伤害':'DisorderReactDegree',
                        '仙法抗性':'EquipElementResist','加强仙法伤害':'EquipElementDamage'})
 PERCENT={'抗昏睡':'ReFaint','抗混乱':'ReDisorder','抗中毒':'RePoison','抗封印':'ReSeal',

@@ -33,8 +33,12 @@ _innate_effects=sys.modules.get('native946_innate_effects')
 if _innate_effects is not None and getattr(_innate_effects,'WIRE_VERSION',0)<10:reload(_innate_effects)
 _innate_training=sys.modules.get('native946_innate_training')
 if _innate_training is not None and getattr(_innate_training,'WIRE_VERSION',0)<10:reload(_innate_training)
+for _mount_module in ('native946_mount_growth', 'native946_mount_mastery', 'native946_mount_combat'):
+    _mount_entry = sys.modules.get(_mount_module)
+    if _mount_entry is not None and getattr(_mount_entry, 'WIRE_VERSION', 0) < 2:
+        reload(_mount_entry)
 _mount_stunts=sys.modules.get('native946_mount_stunts')
-if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<2:reload(_mount_stunts)
+if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<3:reload(_mount_stunts)
 _role_battle=sys.modules.get('native946_role_battle')
 if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<4 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<25 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
 _race_fabao_battle=sys.modules.get('native946_race_fabao_battle')
@@ -90,14 +94,14 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
             _battle_base_stale=_loaded.CampaignBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
     if _feature in ('native946_fashion','native946_cosmetics','native946_hero_titles'):_minimum=2
     if _feature in ('native946_refinement','native946_fashion_refinement','native946_nice_ids','native946_mount_spaces'):_minimum=1
-    if _feature=='native946_mall_mounts':_minimum=4
+    if _feature=='native946_mall_mounts':_minimum=5
     if _feature=='native946_cosmetics':_minimum=9
     if _feature=='native946_pawnshop':_minimum=1
     if _feature=='native946_npc_services':_minimum=25
     if _feature=='native946_book_combat':_minimum=6
     if _feature=='native946_neidan':_minimum=4
     if _feature=='native946_neidan_legacy':_minimum=9
-    if _feature=='native946_party':_minimum=34
+    if _feature=='native946_party':_minimum=36
     if _feature=='native946_guardian_lottery':_minimum=9
     elif _feature in ('native946_guardian_acquisition','native946_guardian_channels'):
         _minimum=max(_minimum,{'native946_guardian_acquisition':8,'native946_guardian_channels':4}[_feature])
@@ -128,6 +132,11 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
                             if (_leader and _leader != _cid and _service.online(_cid) is _game
                                     and not _loaded.in_team_range(_game, _service.online(_leader), 96)):
                                 _game._team_scene_resync_pending = True
+                    if _loaded_version < 36:
+                        for _game in tuple(_service.games.values()):
+                            _cid = _game.character['id']
+                            if (_service.online(_cid) is _game and not _game.battle and _service.team(_cid) is None):
+                                _service.enqueue(_game, *_service.view(_game))
 
 # Group constellation battles inherit WildBattle through AfeiBattle.
 _group_battle = sys.modules.get('native946_constellation_battle')
@@ -458,7 +467,7 @@ class NativeGameplay(BattleActions):
             return (*self.restore_scene(), *self.scene_objects(), *self.sync_summon_scene(),
                     *Cosmetics(self).visual_packets(scene_only=True))
 
-    def change_scene(self,route,request_key):
+    def change_scene(self,route,request_key,*,rebind_actor=False):
         if self.battle is not None:raise ValueError('战斗中不能传送。')
         from native946_player_market import stall_open
         if stall_open(self):raise ValueError('请先收摊再传送。')
@@ -473,8 +482,9 @@ class NativeGameplay(BattleActions):
         self.grid=grid;self.npc_position=self.practice_npc_position()
         self.dialog_open=False;self.dialog_actions=[];self.dialog_npc=None;self.npc_service_session=None
         self.last_path={(x,y)}
-        # The native goto handler can refuse a team-controlled scene object.
-        reposition = old == target and not self.character.get('team_leader')
+        # Native auto-trace advances its route when the hero is rebound.
+        # The native goto handler can also refuse a team-controlled scene object.
+        reposition = old == target and not rebind_actor and not self.character.get('team_leader')
         if not reposition:
             self._shown_summon_id=None
             self._world_visible=set();self._world_bucket=None
@@ -495,8 +505,8 @@ class NativeGameplay(BattleActions):
         dungeon=DungeonRoute(self)
         stage=dungeon.look(nid)
         if stage is not None:return stage
-        from native946_liangyi import STAGE_NPC as LIANGYI_STAGE, Liangyi
-        if (c['map_id'], nid) == LIANGYI_STAGE:return Liangyi(self).stage_menu()
+        from native946_liangyi import Liangyi, scene_contact
+        if scene_contact(c['map_id'],nid):return Liangyi(self).stage_menu(nid)
         quests=Quests(self)
         if include_school_visit:
             visit=quests.visit_menu(nid)
@@ -684,8 +694,10 @@ class NativeGameplay(BattleActions):
         if existing:return None
         if skill_id!=NORMAL_ATTACK:
             from native946_guardian_magic import InsufficientGuardianMana,prepared,validate_target
+            from native946_role_battle import validate_spell_status
             try:
                 if pet:
+                    validate_spell_status(actor, skill_id, battle['round'])
                     v=prepared(summon,skill_id)
                     validate_target(actor,target,fighters,v)
                     order=dict(kind='attack',guardian_skill=skill_id,target=target,mana=v['mana'])
@@ -845,12 +857,14 @@ class NativeGameplay(BattleActions):
             from native946_constellations import Constellations
             from native946_timed_npcs import scene_packets as timed_npc_packets
             from native946_field_trials import FieldTrials
-            from native946_mall_mounts import expire_dye
+            from native946_mall_bags import Bags
+            from native946_mall_mounts import expire_dye, expire_ride
             from native946_mount_spaces import check_guild_access
 
             changes = []
             ticks = (lambda: timed_npc_packets(self), lambda: inventory_tick(self), StarChallenge(self).tick, AfeiWorld(self).tick,
-                     Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), lambda: expire_dye(self),
+                     Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), Bags(self).expire,
+                     lambda: expire_ride(self), lambda: expire_dye(self),
                      lambda: check_guild_access(self))
             for tick in ticks:
                 try:
@@ -1058,7 +1072,7 @@ class NativeGameplay(BattleActions):
         if not self.dialog_open or not 1<=choice<=len(actions):return False
         action=actions[choice-1]
         return isinstance(action,dict) and (action.get('kind') in ('bank','pawnshop','medicine','merchant','shengzhu','task_rules','story','activity','close_dialogue','shangyu_exchange','laoqiu') or
-                    (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit')) or
+                    (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit', 'next_realm')) or
                     (action.get('kind')=='cosmetic' and action['op'] in ('specmall','shop_catalog','shop_catalog_detail','shop_npcs','classified_mall')) or
                     (action.get('kind')=='storage' and action['op']=='open') or
                     (action.get('kind')=='workshop' and action['op'] not in ('join','study','advance','forge_confirm')) or
@@ -1151,7 +1165,9 @@ class NativeGameplay(BattleActions):
         from native946_innate_training import WRITES as INNATE_TRAINING_WRITES
         writes.update(INNATE_TRAINING_WRITES)
         from native946_mount_stunts import WRITES as MOUNT_STUNT_WRITES
-        writes.update(MOUNT_STUNT_WRITES)
+        from native946_mount_growth import WRITES as MOUNT_GROWTH_WRITES
+        from native946_mount_mastery import WRITES as MOUNT_MASTERY_WRITES
+        writes.update(MOUNT_STUNT_WRITES | MOUNT_GROWTH_WRITES | MOUNT_MASTERY_WRITES)
         from native946_friends import WRITES as FRIEND_WRITES
         writes.update(FRIEND_WRITES)
         from native946_race_fabao import WRITES as RACE_FABAO_WRITES
@@ -1309,6 +1325,10 @@ class NativeGameplay(BattleActions):
         if mid in LIANGYI_REQUESTS:return Liangyi(self).receive(mid,reader)
         from native946_innate_training import InnateTraining, REQUESTS as INNATE_TRAINING_REQUESTS
         if mid in INNATE_TRAINING_REQUESTS:return InnateTraining(self).receive(mid,reader)
+        from native946_mount_growth import MountGrowth, REQUESTS as MOUNT_GROWTH_REQUESTS
+        if mid in MOUNT_GROWTH_REQUESTS:return MountGrowth(self).receive(mid,reader)
+        from native946_mount_mastery import MountMastery, REQUESTS as MOUNT_MASTERY_REQUESTS
+        if mid in MOUNT_MASTERY_REQUESTS:return MountMastery(self).receive(mid,reader)
         from native946_mount_stunts import MountStunts, REQUESTS as MOUNT_STUNT_REQUESTS
         if mid in MOUNT_STUNT_REQUESTS:return MountStunts(self).receive(mid,reader)
         from native946_growth_battle import GrowthBattle, REQUESTS as GROWTH_BATTLE_REQUESTS, ICON as GROWTH_BATTLE_ICON
@@ -1582,7 +1602,7 @@ class NativeGameplay(BattleActions):
             from native946_world import world
             c=self.character
             route=world().npc_route(c['map_id'],nid,index,(c['x'],c['y']),c)
-            return self.change_scene(route,(c['map_id'],nid,index,'npc'))
+            return self.change_scene(route,(c['map_id'],nid,index,'npc'),rebind_actor=True)
         if mid==2757:
             reader.finish()
             if (self.battle and getattr(self,'_background_round',None)==
@@ -1714,8 +1734,6 @@ class NativeGameplay(BattleActions):
                 if source in (*range(25,30),*range(5800,5816)) or destination in (*range(25,30),*range(5800,5816)):
                     Cosmetics(self).move(item['id'],destination,slot)
                     return self.defer_packets(lambda:(*self.progression.item_packets(),*Cosmetics(self).visual_packets()))
-                if slot==-1 and destination==8:
-                    destination,slot=self.progression.free_bag_slot()
                 changed=self.progression.move_item(item['id'],destination,slot,source,stack=mid==803)
                 if ordinary_move:
                     self.last_event={'action':'progression_changed','message_id':mid}
@@ -1751,6 +1769,14 @@ class NativeGameplay(BattleActions):
                 from native946_mount_stunts import MEDICINE as MOUNT_STUNT_MEDICINE
                 if feature_item and feature_item['type'] == MOUNT_STUNT_MEDICINE:
                     return MountStunts(self).use_medicine(target, item)
+                from native946_mount_growth import BEADS as MOUNT_BEADS
+                if feature_item and feature_item['type'] in MOUNT_BEADS:
+                    return MountGrowth(self).bead(item, target)
+                from native946_mount_mastery import CRAFT_ITEMS, EQUIPMENT_ITEMS
+                if feature_item and feature_item['type'] in CRAFT_ITEMS:
+                    return MountMastery(self).craft(item, target)
+                if feature_item and feature_item['type'] in EQUIPMENT_ITEMS:
+                    return MountMastery(self).gear_item(item, target)
                 from native946_experience_charm import ITEM as EXPERIENCE_CHARM, open_item as open_charm
                 if feature_item and feature_item['type'] == EXPERIENCE_CHARM:
                     return open_charm(self, target, item)

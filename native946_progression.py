@@ -616,14 +616,17 @@ class Progression:
     def free_bag_slot(self,snapshot=None):
         from native946_mall_bags import pages
         with self.transaction(write=False) as db:
-            normal=pages(db,self.cid)
-            items=snapshot['items'] if snapshot is not None else db.execute(
-                'SELECT page,slot FROM inventory WHERE character_id=?',(self.cid,))
-            occupied={(i['page'],i['slot']) for i in items}
-        for page in normal:
+            return self._free_bag_slot(db, pages(db, self.cid), snapshot=snapshot)
+
+    def _free_bag_slot(self, db, pages, *, snapshot=None, full_message='已开启的物品栏都已放满。'):
+        items = snapshot['items'] if snapshot is not None else db.execute(
+            'SELECT page,slot FROM inventory WHERE character_id=?', (self.cid,))
+        occupied = {(item['page'], item['slot']) for item in items}
+        for page in pages:
             for slot in range(1,25):
-                if (page,slot) not in occupied:return page,slot
-        raise ValueError('已开启的物品栏都已放满。')
+                if (page, slot) not in occupied:
+                    return page, slot
+        raise ValueError(full_message)
 
     def validate_equipment(self,snapshot,item,slot,page):
         from native946_fashion_refinement import ITEMS as FASHION_ITEMS, validate_wear
@@ -643,6 +646,12 @@ class Progression:
             bag_destinations=bag_pages(db,self.cid);bag_sources=bag_pages(db,self.cid,True)
             item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.cid)).fetchone()
             if not item or (expected_page is not None and item['page']!=expected_page):raise ValueError('物品位置已变化。')
+            # 946 sends RAND_GRID when dropping onto a bag tab or taking off gear.
+            if slot == -1 and page in bag_destinations:
+                if page == 8:
+                    page, slot = self._free_bag_slot(db, bag_destinations)
+                else:
+                    page, slot = self._free_bag_slot(db, (page,), full_message='该物品栏已放满。')
             if {page, item['page']} & {ACTIVE_ARTIFACT_PAGE, ARTIFACT_STORAGE_PAGE}:
                 from native946_role_artifacts import move_artifact
                 return move_artifact(db,self.cid,item,page,slot,bag_destinations,bag_sources)
@@ -1082,13 +1091,14 @@ class Progression:
     def skill_damage(self,sid,s=None,target_defense=0):
         if s is None:s=self.snapshot()
         if sid not in s['skills']:raise ValueError('尚未学习此技能。')
-        from native946_role_battle import niudao_damage, practice_damage_bonus, profile
+        from native946_role_battle import niudao_damage, physical_spell_scale, practice_damage_bonus, profile
         meta=profile(sid)
         if not meta:raise ValueError('技能没有原生战斗定义。')
         if sid == NIUDAO_XIAOSHI:
             return niudao_damage(s)
         target_defense=target_defense*max(0,1000-s['cultivation'].get('RoleIgnoreDefense',0))//1000
         result=(training.wuli_damage(sid,s['skills'][sid],s['attack'],s['level'],target_defense) if sid in training.WULI_BASE_DAMAGE
+                else max(1,s['attack']*physical_spell_scale(meta,s['skills'][sid])//100_000-target_defense) if sid in (36,106)
                 else max(1,s['attack']-target_defense) if meta['family'] in ('physical','pierce','wuli')
                 else 100+s['level']*8+practice_damage_bonus(sid,s['skills'][sid])+s.get('mag',0)*2)
         return max(1,result*(1000+s['cultivation'].get('XQAddHurtHpP',0)+s['cultivation'].get('RoleGroupPhysicalPercent',0))//1000)

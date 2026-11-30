@@ -206,6 +206,8 @@ class Summons:
             row['hpmax']+=row['unmodified_hpmax']*row.get('guardian_fabao_hp',0)//1000
             row['mpmax']+=row['mpmax']*row.get('RoleMpPercent',0)//1000
             row['initiative']+=row['initiative']*row.get('RoleSpeedPercent',0)//1000
+            from native946_mount_combat import decorate as mount_bonuses
+            mount_bonuses(db, self.progression.cid, row)
         row['hp'] = min(row['hp'], row['hpmax'])
         row['mp'] = min(row['mp'], row['mpmax'])
         return row

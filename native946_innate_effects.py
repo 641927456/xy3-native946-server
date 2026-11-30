@@ -519,7 +519,11 @@ def cast(runtime, game, attacker, target_id, skill):
         consumed = YU_SHUI
     extra=attacker.get('new_neidan_power',{}).get(278,0)
     if skill in (4043,4615) and extra and runtime.rng.randrange(10000)<extra:count+=1
-    targets = sorted(candidates, key=lambda row: (row['id'] != target_id, row['id']))[:count]
+    if rule.get('transfer_mana'):
+        targets = sorted((ally for ally in candidates if ally is not attacker),
+                         key=lambda ally: (ally['id'] != target_id, ally['mp'], ally['id']))[:1]
+    else:
+        targets = sorted(candidates, key=lambda row: (row['id'] != target_id, row['id']))[:count]
     if not targets and not rule.get('revive_heal'):
         raise ValueError('当前没有可以施法的目标。')
     if skill == CANSHENG_YIJIU:
@@ -548,11 +552,10 @@ def cast(runtime, game, attacker, target_id, skill):
     attacker['mp'] -= rule['mana']
     mana_transfer = None
     if rule.get('transfer_mana'):
-        allies = runtime.allies(attacker)
-        recipient = min(allies, key=lambda row: (row['id'] != target_id, row['mp']))
-        amount = min(100, recipient['mpmax'] - recipient['mp'])
-        if amount > 0:
-            attacker['mp'] = max(0, attacker['mp'] - amount)
+        recipient = targets[0]
+        amount = min(100, attacker['mp'], recipient['mpmax'] - recipient['mp'])
+        if amount > 0 and recipient['controls'].get('no_mana', 0) < runtime.round:
+            attacker['mp'] -= amount
             mana_transfer = (recipient, amount)
     runtime.bars(attacker)
     runtime.group(attacker, targets, skill)

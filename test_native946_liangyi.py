@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from native946_codec import number
 from native946_liangyi import (
-    LOCAL, NPC, STAGE_CELL, STAGE_NPC, VICTORY_CELL, FirstYangBattle, record_first_yang_victory,
+    LOCAL, NPC, STAGE_CELL, STAGE_NPC, YANG_EXIT, YANG_STEPS, YIN_EXIT, YIN_EXIT_CELL, YIN_NPC,
+    YIN_STEPS, YangBattle, record_yang_victory, record_yin_victory,
 )
 from native946_role_growth import gold, talents
 from native946_login import MessageReader
@@ -59,12 +60,12 @@ class LiangyiTests(unittest.TestCase):
         self.assertEqual(mid(detail), 3239)
         reader = MessageReader(detail[3:])
         self.assertEqual(reader.string().decode('gb18030'), '两仪之阳')
-        self.assertIn('当前开放第一场', reader.string().decode('gb18030'))
+        self.assertIn('起、承、转、合四场', reader.string().decode('gb18030'))
         self.assertEqual([reader.integer() for _ in range(5)], [2000, 2500, 1, 0, 4])
         reader.finish()
         unopened = MessageReader(self.send(3249, 2)[3:])
         self.assertEqual(unopened.string().decode('gb18030'), '两仪之阴')
-        self.assertIn('暂未开放', unopened.string().decode('gb18030'))
+        self.assertIn('通过两仪之阳后开放', unopened.string().decode('gb18030'))
         self.assertEqual(mid(self.send(3249, 16)), 98)
 
         self.send(1034, NPC[1])
@@ -98,13 +99,16 @@ class LiangyiTests(unittest.TestCase):
 
     @patch.dict(LOCAL, {'weekly_first_bonus': None})
     @patch('native946_liangyi.day', return_value='2026-11-29')
-    def test_first_yang_gate_and_repeated_victory(self, _day):
+    def test_yang_four_trials_advance_and_preserve_their_waves(self, _day):
         self.approach(*NPC)
         self.assertEqual(mid(self.send(3244, 1)), 98)
         progress = self.game.progression
         cid = progress.cid
         with progress.transaction() as db:
             db.execute('UPDATE characters SET level=80 WHERE id=?', (cid,))
+            db.execute('UPDATE progression SET cor=140,mag=80,strength=110,speed=80 WHERE character_id=?', (cid,))
+        hero = progress.snapshot()
+        progress.set_vitals(hero['hpmax'], hero['mpmax'])
         self.assertEqual(mid(self.send(3244, 2)), 98)
         self.assertEqual(mid(self.send(3246)), 98)
         self.assertEqual(mid(self.send(3251, 4278)), 98)
@@ -128,48 +132,137 @@ class LiangyiTests(unittest.TestCase):
             self.assertFalse(state(db, cid, 'liangyi').get('first_yang_cleared'))
             self.assertEqual(talents(db, cid)['zhenqi'], 0)
 
+        first_npc = STAGE_NPC[1]
+        self.assertNotIn('直接挑战', menu(self.send(1034, first_npc + 1))[1])
+        self.assertEqual(mid(self.send(1034, YANG_EXIT)), 1025)
+        self.assertIn('先完成'.encode('gb18030'), self.choose(YANG_EXIT, 1))
         self.assertEqual(mid(self.send(3245, 2)), 3240)
-        for with_companion in (False, True):
-            if with_companion:
-                self.assertEqual(mid(self.send(3247, 2, 1)), 3240)
-            self.send(1034, STAGE_NPC[1])
-            self.choose(STAGE_NPC[1], 1)
-            battle = self.game._wild_battle
-            self.assertEqual([f['name'] for f in battle.enemies()],
-                             ['丹元童子', '玉清道人', '巽风侍童'])
-            self.assertEqual('素裘狐' in [f['name'] for f in battle.allies()], with_companion)
-            for _ in range(20):
-                if self.game._wild_battle is None:
-                    break
-                if battle.state['phase'] == 'input':
-                    self.send(2177, 3, battle.enemies()[0]['id'])
+        openings = [
+            ['丹元童子', '玉清道人', '巽风侍童'],
+            ['火之精', '惠岸行者', '火之精'],
+            ['光之幻', '光之幻', '太一幻灵', '影之幻', '影之幻'],
+            ['上清道影', '太清道影', '玉清道影'],
+        ]
+        for step, row in enumerate(YANG_STEPS):
+            with self.subTest(trial=row['phase']):
+                if step == 1:
+                    for companion in (1, 2, 3, 4):
+                        self.assertEqual(mid(self.send(3247, companion, 1)), 3240)
+                nid = first_npc + step
+                game.change_scene(dict(to=STAGE_NPC[0], arrival=row['cell'], id=-8085), ('test', 8085))
+                self.assertEqual(menu(self.send(1034, nid))[1][0], '直接挑战')
+                self.choose(nid, 1)
+                battle = game._wild_battle
+                self.assertEqual([f['name'] for f in battle.enemies()], openings[step])
+                self.assertEqual('素裘狐' in [f['name'] for f in battle.allies()], step != 0)
+                seen = set(openings[step])
+                for _ in range(35):
+                    if game._wild_battle is None:
+                        break
+                    seen.update(f['name'] for f in battle.enemies())
+                    if battle.state['phase'] == 'input':
+                        target = next((f for f in battle.enemies() if f['name'] != row.get('persistent_boss')),
+                                      battle.enemies()[0])
+                        self.send(2177, 3, target['id'])
+                        seen.update(f['name'] for f in battle.enemies())
+                    self.send(2184)
+                self.assertTrue(battle.state['victory'])
+                self.assertIsNone(game._wild_battle)
+                self.assertEqual(seen, set(openings[step]) | {unit[0] for unit in row.get('reinforcements', [])})
+                self.assertEqual((game.character['x'], game.character['y']), tuple(row['landing']))
+                self.assertNotIn('直接挑战', menu(self.send(1034, nid))[1])
                 self.send(2184)
-            self.assertTrue(battle.state['victory'])
-            self.assertIsNone(self.game._wild_battle)
-            self.assertEqual((self.game.character['x'], self.game.character['y']), VICTORY_CELL)
-            self.send(2184)
-            with progress.transaction(write=False) as db:
-                record = state(db, cid, 'liangyi')
-                self.assertTrue(record['first_yang_cleared'])
-                self.assertEqual(record['first_yang_week'], '2026-11-23')
-                self.assertEqual(record['first_yang_bonus_due'], ['2026-11-23'])
-                self.assertEqual(record.get('daily_high', {}).get('count', 0), int(with_companion))
+                if step == 0:
+                    self.choose(nid, 3)
+                    self.assertEqual(game.character['map_id'], NPC[0])
+                    self.send(3244, 1)
+                    game.change_scene(dict(to=STAGE_NPC[0], arrival=STAGE_CELL, id=-8085), ('test', 8085))
+                    self.assertNotIn('直接挑战', menu(self.send(1034, nid))[1])
 
         with progress.transaction(write=False) as db:
-            self.assertEqual(talents(db, cid)['zhenqi'], 400)
-            self.assertEqual(gold(db, cid)['exp'], 960)
+            self.assertEqual(talents(db, cid)['zhenqi'], 800)
+            self.assertEqual(gold(db, cid)['exp'], 6600)
+            record = state(db, cid, 'liangyi')
+            self.assertEqual((record['yang_next'], record['yang_best']), (4, 4))
+            self.assertEqual(record['first_yang_week'], '2026-11-23')
+            self.assertEqual(record['first_yang_bonus_due'], ['2026-11-23'])
+            self.assertNotIn('daily_high', record)
             rewards = db.execute("SELECT experience,gold FROM battle_results "
-                                 "WHERE battle_id LIKE 'liangyi:%' ORDER BY battle_id")
-            self.assertEqual([tuple(row) for row in rewards], [(506400, 0)] * 2)
-        self.send(1034, STAGE_NPC[1])
-        self.choose(STAGE_NPC[1], 4)
+                                 "WHERE battle_id LIKE 'liangyi:%' ORDER BY experience")
+            self.assertEqual([tuple(row) for row in rewards],
+                             [(506400, 0), (1181600, 0), (1266000, 0), (1856800, 0)])
+        self.send(1034, YANG_EXIT)
+        self.assertIn(1597, [mid(reply) for reply in self.choose(YANG_EXIT, 1)])
+        self.assertEqual((game.character['map_id'], game.character['x'], game.character['y']),
+                         (YIN_NPC[0], 46, 13))
+        game.change_scene(dict(to=YIN_NPC[0], arrival=YIN_EXIT_CELL, id=-8086), ('test', 8086))
+        self.send(1034, YIN_EXIT)
+        self.assertIn('先完成'.encode('gb18030'), self.choose(YIN_EXIT, 1))
+        self.choose(YIN_EXIT, 2)
         self.assertEqual(self.game.character['map_id'], NPC[0])
-        self.assertEqual(panel_counts(self.send(3253)), [1, 8, 1, 1, 0])
+        self.assertEqual(panel_counts(self.send(3253)), [0, 8, 1, 4, 0])
         detail = MessageReader(self.send(3249, 1)[3:])
         detail.string()
         detail.string()
-        self.assertEqual([detail.integer() for _ in range(5)], [2000, 2500, 1, 1, 4])
+        self.assertEqual([detail.integer() for _ in range(5)], [2000, 2500, 1, 4, 4])
         detail.finish()
+        self.send(3244, 1)
+        game.change_scene(dict(to=STAGE_NPC[0], arrival=STAGE_CELL, id=-8085), ('test', 8085))
+        self.assertIn('直接挑战', menu(self.send(1034, first_npc))[1])
+        with progress.transaction(write=False) as db:
+            restarted = state(db, cid, 'liangyi')
+            self.assertEqual((restarted['yang_next'], restarted['yang_best']), (0, 4))
+
+    @patch('native946_liangyi.day', return_value='2026-11-29')
+    def test_yin_weekly_victories_share_daily_limit_and_reset_on_monday(self, current_day):
+        record = {'daily_high': {'day': '2026-11-29', 'count': 7}}
+        self.assertEqual([record_yin_victory(record, step) for step in range(4)], ['weekly'] * 4)
+        self.assertEqual(record['daily_high']['count'], 7)
+        self.assertEqual(record_yang_victory(record, 1), 'weekly')
+        self.assertEqual(record_yin_victory(record, 0), 'daily')
+        self.assertIsNone(record_yang_victory(record, 1))
+        self.assertIsNone(record_yin_victory(record, 1))
+        self.assertEqual(record['daily_high']['count'], 8)
+
+        current_day.return_value = '2026-11-30'
+        self.assertEqual(record_yin_victory(record, 0), 'weekly')
+        self.assertEqual(record['yin_weeks']['0'], '2026-11-30')
+        self.assertEqual(record_yin_victory(record, 0), 'daily')
+        self.assertEqual(record['daily_high'], {'day': '2026-11-30', 'count': 1})
+
+    @patch('native946_liangyi.day', return_value='2026-11-29')
+    def test_reward_after_eighth_daily_clear_is_zero_and_legacy_save_resumes(self, _day):
+        progress = self.game.progression
+        cid = progress.cid
+        with progress.transaction() as db:
+            db.execute('UPDATE characters SET level=80 WHERE id=?', (cid,))
+            save(db, cid, 'liangyi', {
+                'roster': [], 'first_yang_cleared': True, 'first_yang_week': '2026-11-23',
+                'yang_weeks': {'1': '2026-11-23'},
+                'daily_high': {'day': '2026-11-29', 'count': 8},
+            })
+        self.approach(*NPC)
+        self.send(3244, 1)
+        second = YANG_STEPS[1]
+        self.game.change_scene(dict(to=STAGE_NPC[0], arrival=second['cell'], id=-8085), ('test', 8085))
+        nid = STAGE_NPC[1] + 1
+        self.assertNotIn('直接挑战', menu(self.send(1034, STAGE_NPC[1]))[1])
+        self.assertIn('直接挑战', menu(self.send(1034, nid))[1])
+        self.choose(nid, 1)
+        battle = self.game._wild_battle
+        with battle.atomic() as db:
+            battle.settle(db, True)
+            battle.settle(db, True)
+        battle.finish(True)
+        self.assertEqual([battle.state['rewards'][cid][field] for field in LOCAL['victory']], [0] * 4)
+        with progress.transaction(write=False) as db:
+            record = state(db, cid, 'liangyi')
+            self.assertEqual(record['yang_next'], 2)
+            self.assertEqual(record['daily_high']['count'], 8)
+            self.assertEqual(talents(db, cid)['zhenqi'], 0)
+            self.assertEqual(gold(db, cid)['exp'], 0)
+            self.assertEqual(db.execute('SELECT experience FROM battle_results WHERE battle_id=?',
+                                        ('liangyi:' + battle.id,)).fetchone()[0], 0)
 
     def test_daily_limit_and_monday_reset_keep_both_progress_counters(self):
         self.approach(*NPC)
@@ -179,21 +272,22 @@ class LiangyiTests(unittest.TestCase):
             clock.now.side_effect = lambda tz: now.astimezone(tz)
             # Sunday 23:59:59 and one second later in the server's UTC+8 zone.
             now = datetime(2026, 11, 29, 15, 59, 59, tzinfo=timezone.utc)
-            self.assertTrue(record_first_yang_victory(record))
+            self.assertEqual(record_yang_victory(record, 0), 'weekly')
             self.assertNotIn('daily_high', record)
-            for _ in range(10):
-                self.assertFalse(record_first_yang_victory(record))
+            for _ in range(8):
+                self.assertEqual(record_yang_victory(record, 0), 'daily')
+            self.assertIsNone(record_yang_victory(record, 0))
             with progress.transaction() as db:
                 save(db, progress.cid, 'liangyi', record)
             self.assertEqual(panel_counts(self.send(3253)), [8, 8, 1, 1, 0])
             now = datetime(2026, 11, 29, 16, tzinfo=timezone.utc)
             self.assertEqual(panel_counts(self.send(3253)), [0, 8, 1, 0, 0])
-            self.assertTrue(record_first_yang_victory(record))
+            self.assertEqual(record_yang_victory(record, 0), 'weekly')
             with progress.transaction() as db:
                 save(db, progress.cid, 'liangyi', record)
             self.assertEqual(panel_counts(self.send(3253)), [0, 8, 1, 1, 0])
             now = datetime(2026, 11, 30, 16, tzinfo=timezone.utc)
-            self.assertFalse(record_first_yang_victory(record))
+            self.assertEqual(record_yang_victory(record, 0), 'daily')
             self.assertEqual(record['daily_high'], {'day': '2026-12-01', 'count': 1})
         self.assertEqual(record['first_yang_bonus_due'], ['2026-11-23', '2026-11-30'])
 
@@ -208,14 +302,17 @@ class LiangyiTests(unittest.TestCase):
         guardian_id = game.summons.claim_starter()
         game.summons.status(guardian_id, 1)
 
-        first = FirstYangBattle(game, [])
+        first = YangBattle(game, [], 0)
         with patch.dict(LOCAL, {'weekly_first_bonus': None}), first.atomic() as db:
             first.settle(db, True)
         first.finish(True)
         self.assertEqual(first.state['rewards'][cid]['experience'], 506400)
 
         local_day.return_value = '2026-11-30'
-        second = FirstYangBattle(game, [])
+        with progress.transaction() as db:
+            record = state(db, cid, 'liangyi')
+            save(db, cid, 'liangyi', dict(record, yang_next=0))
+        second = YangBattle(game, [], 0)
         with self.assertRaises(StorageBusy), patch.object(game.characters, 'change_scene',
                                                            side_effect=StorageBusy('fixture')):
             with second.atomic() as db:
@@ -238,7 +335,10 @@ class LiangyiTests(unittest.TestCase):
         self.assertEqual(reward['experience'], 1519200)
         self.assertEqual(reward['condensation_experience'], 2400)
 
-        third = FirstYangBattle(game, [])
+        with progress.transaction() as db:
+            record = state(db, cid, 'liangyi')
+            save(db, cid, 'liangyi', dict(record, yang_next=0))
+        third = YangBattle(game, [], 0)
         with third.atomic() as db:
             third.settle(db, True)
         third.finish(True)

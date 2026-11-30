@@ -19,7 +19,7 @@ DYE_SHORTCUT = LOCAL_RULES['dye_shortcut']
 ITEMS[str(DYE_MATERIAL)] = dict(name='七色染', icon=2038, max_stack=20, days=0,
                                 desc=f"可在坐骑浣色页使用。本机服效果持续{LOCAL_RULES['dye_days']}天。")
 REPEL_KEY = 'mount_repel'
-REFERENCE_WIRE_VERSION = 4
+REFERENCE_WIRE_VERSION = 5
 MOUNT_SHOPS = {957: (2001, 3407), 958: (2033, 1270)}
 SUPPORTED_SKILLS = {73, 77, 82, 213, 301, 327, 347, *MOUNT_SHOPS}
 WAREHOUSE_NPC = 3439
@@ -94,6 +94,31 @@ def expire_dye(game):
     if expires and expires <= time():
         from native946_cosmetics import Cosmetics
         return Cosmetics(game).visual_packets(recreate=True)
+
+
+def clear_expired_ride(db, cid, now):
+    return db.execute(
+        """UPDATE cosmetic_features AS ride SET value=0
+           WHERE ride.character_id=? AND ride.key='ride' AND ride.value<>0
+             AND NOT EXISTS (
+                 SELECT 1 FROM cosmetic_features AS mount
+                 WHERE mount.character_id=ride.character_id AND mount.key='mount:'||ride.value
+                   AND (mount.expires=0 OR mount.expires>?)
+             )""", (cid, now)).rowcount
+
+
+def expire_ride(game):
+    published = getattr(game, '_published_cosmetic_appearance', None) or game.character.get('appearance', {})
+    expires = published.get('_mount_ride_expires', 0)
+    now = int(time())
+    if not expires or expires > now:
+        return ()
+    from native946_cosmetics import Cosmetics
+
+    with game.progression.transaction() as db:
+        dropped = clear_expired_ride(db, game.progression.cid, now)
+    visuals = Cosmetics(game).visual_packets()
+    return (*visuals, packet(2267, ['number'], [0])) if dropped else visuals
 
 
 def apply_random_dye(game, mount):
