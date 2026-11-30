@@ -458,7 +458,7 @@ class NativeGameplay(BattleActions):
             return (*self.restore_scene(), *self.scene_objects(), *self.sync_summon_scene(),
                     *Cosmetics(self).visual_packets(scene_only=True))
 
-    def change_scene(self,route,request_key):
+    def change_scene(self,route,request_key,*,rebind_actor=False):
         if self.battle is not None:raise ValueError('战斗中不能传送。')
         from native946_player_market import stall_open
         if stall_open(self):raise ValueError('请先收摊再传送。')
@@ -473,8 +473,9 @@ class NativeGameplay(BattleActions):
         self.grid=grid;self.npc_position=self.practice_npc_position()
         self.dialog_open=False;self.dialog_actions=[];self.dialog_npc=None;self.npc_service_session=None
         self.last_path={(x,y)}
-        # The native goto handler can refuse a team-controlled scene object.
-        reposition = old == target and not self.character.get('team_leader')
+        # Native auto-trace advances its route when the hero is rebound.
+        # The native goto handler can also refuse a team-controlled scene object.
+        reposition = old == target and not rebind_actor and not self.character.get('team_leader')
         if not reposition:
             self._shown_summon_id=None
             self._world_visible=set();self._world_bucket=None
@@ -1582,7 +1583,7 @@ class NativeGameplay(BattleActions):
             from native946_world import world
             c=self.character
             route=world().npc_route(c['map_id'],nid,index,(c['x'],c['y']),c)
-            return self.change_scene(route,(c['map_id'],nid,index,'npc'))
+            return self.change_scene(route,(c['map_id'],nid,index,'npc'),rebind_actor=True)
         if mid==2757:
             reader.finish()
             if (self.battle and getattr(self,'_background_round',None)==

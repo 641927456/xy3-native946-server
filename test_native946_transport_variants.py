@@ -31,11 +31,14 @@ class TransportRetryTests(unittest.TestCase):
         self.place(route['from'],load_map(route['from']).nearest_walkable(npc['x']//20,npc['y']//20))
         return route,number(route['npc_id'])+number(route['trans_index'])
 
-    def test_solo_same_map_teleport_moves_native_actor_and_refreshes_nearby_npcs(self):
-        route,request=self.prepare(36)
+    def test_same_map_menu_teleport_moves_native_actor_and_refreshes_nearby_npcs(self):
+        route,_=self.prepare(36)
         self.game.sync_world_npcs(force=True)
         old_visible=set(self.game._world_visible)
-        reply=self.game.receive(1645,MessageReader(request))
+        self.game.receive(1034, MessageReader(number(route['npc_id'])))
+        choice = self.game.dialog_actions.index(route['trans_index']) + 1
+        request = bytes([choice]) + number(route['npc_id'])
+        reply = self.game.receive(1032, MessageReader(request))
         self.assertEqual([mid(p) for p in reply[:2]],[1183,1606])
         jump=MessageReader(reply[1][3:])
         self.assertEqual(jump.integer(),self.game.character['id'])
@@ -48,6 +51,28 @@ class TransportRetryTests(unittest.TestCase):
         self.assertTrue(new_visible-old_visible)
         self.assertTrue((old_visible-new_visible)<=removed)
         self.assertEqual((self.stored()['x'],self.stored()['y']),tuple(route['arrival']))
+
+    def test_same_map_auto_trace_rebinds_before_next_carter_hop(self):
+        route, request = self.prepare(76)  # 全海 -> 长安西市
+        reply = self.game.receive(1645, MessageReader(request))
+        ids = [mid(p) for p in reply]
+        self.assertEqual(ids[:4], [1183, 1597, 1590, 1585])
+        self.assertTrue({1606, 695, 789, 1978, 1206}.isdisjoint(ids))
+        scene = MessageReader(reply[1][3:])
+        self.assertEqual(scene.take(6), pack('<HHH', 2001, *route['arrival']))
+        bind = MessageReader(reply[3][3:])
+        cid = self.game.character['id']
+        self.assertEqual((bind.integer(), bind.integer()), (cid, cid))
+        bind.finish()
+        saved = self.stored()
+        self.assertEqual((saved['map_id'], saved['x'], saved['y']), (2001, 258, 24))
+
+        self.assertIsNone(self.game.receive(1645, MessageReader(request)))
+        self.assertEqual(self.stored(), saved)
+        reply = self.game.receive(1645, MessageReader(number(1001) + number(6)))  # 老白 -> 阳关
+        self.assertEqual([mid(p) for p in reply[:4]], [1183, 1597, 1590, 1585])
+        saved = self.stored()
+        self.assertEqual((saved['map_id'], saved['x'], saved['y']), (2006, 182, 153))
 
     def test_cross_map_teleport_rebuilds_scene_without_full_player_sync(self):
         route,request=self.prepare(37)
