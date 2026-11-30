@@ -1,4 +1,4 @@
-"""946 Liangyi panels and the first Yang encounter."""
+"""946 Liangyi panels, trials and reward progress."""
 
 from datetime import date, timedelta
 import json
@@ -7,15 +7,33 @@ from pathlib import Path
 from native946_codec import experience_notice_lines, packet, screen_notice, text_notice
 from native946_role_growth import gold, talents
 from native946_role_systems import day, save, state
-from native946_wilderness import WildBattle
+from native946_wilderness import ENEMY_SLOTS, WildBattle
 
 
 NPC = (2001, 6711)
 STAGE_NPC = (8085, 980071)
 STAGE_CELL = (44, 21)
 VICTORY_CELL = (52, 20)
+YANG_EXIT = 980075
+YANG_EXIT_CELL = (40, 24)
 COMPANION_BASE = 902000
 LOCAL = json.loads(Path(__file__).with_name('native946_liangyi_local.json').read_text('utf8'))
+YANG_STEPS = (
+    dict(phase='起', contact='玉清道人', model=4345, cell=STAGE_CELL,
+         landing=VICTORY_CELL, recommendation=80),
+    *LOCAL['yang_followups'],
+)
+YIN_NPC = (8086, 980081)
+YIN_EXIT = 980085
+YIN_EXIT_CELL = (67, 38)
+YIN_STEPS = LOCAL['yin_steps']
+YANG = dict(key='yang', title='两仪之阳', npc=STAGE_NPC, steps=YANG_STEPS,
+            exit=YANG_EXIT, exit_cell=YANG_EXIT_CELL, exit_name='阴阳之幻', exit_hint='传送至两仪之阴')
+YIN = dict(key='yin', title='两仪之阴', npc=YIN_NPC, steps=YIN_STEPS,
+           exit=YIN_EXIT, exit_cell=YIN_EXIT_CELL, exit_name='幻境传送', exit_hint='离开两仪之阴')
+REALMS = {1: YANG, 2: YIN}
+SCENE_REALMS = {realm['npc'][0]: realm for realm in REALMS.values()}
+YIN_COMPANION = 102
 ACTION = 'liangyi'
 REQUESTS = frozenset(range(3243, 3255))
 WRITES = frozenset({3244, 3245, 3247})
@@ -52,26 +70,87 @@ def daily_high_count(record, today):
     return daily['count'] if daily.get('day') == today else 0
 
 
-def record_first_yang_victory(record):
+def cleared_steps(record, realm=YANG):
+    legacy = int(bool(record.get('first_yang_cleared'))) if realm is YANG else 0
+    return max(record.get(f"{realm['key']}_best", 0), legacy)
+
+
+def next_step(record, realm=YANG):
+    # Old Yang saves only recorded the first trial. Resume them at 承.
+    return record.get(f"{realm['key']}_next", cleared_steps(record, realm))
+
+
+def stage_title(step, realm=YANG):
+    return f"{realm['title']}·{realm['steps'][step]['phase']}"
+
+
+def save_clear(record, step, realm):
+    key = realm['key']
+    record[f'{key}_next'] = step + 1
+    record[f'{key}_best'] = max(cleared_steps(record, realm), step + 1)
+
+
+def mark_week(record, step, monday, realm):
+    weeks = record.setdefault(f"{realm['key']}_weeks", {})
+    key = str(step)
+    if weeks.get(key) == monday:
+        return False
+    weeks[key] = monday
+    return True
+
+
+def record_yang_victory(record, step):
     today, monday = reward_period()
-    record['first_yang_cleared'] = True
-    if record.get('first_yang_week') != monday:
-        record['first_yang_week'] = monday
-        record.setdefault('first_yang_bonus_due', []).append(monday)
-        return True
+    save_clear(record, step, YANG)
+    if step == 0:
+        record['first_yang_cleared'] = True
+        if record.get('first_yang_week') != monday:
+            record['first_yang_week'] = monday
+            record.setdefault('first_yang_bonus_due', []).append(monday)
+            return 'weekly'
+    elif mark_week(record, step, monday, YANG):
+        return 'weekly'
+    return record_daily_reward(record, today)
+
+
+def record_yin_victory(record, step):
+    today, monday = reward_period()
+    save_clear(record, step, YIN)
+    if mark_week(record, step, monday, YIN):
+        return 'weekly'
+    return record_daily_reward(record, today)
+
+
+def record_daily_reward(record, today):
     used = daily_high_count(record, today)
     if used < DAILY_HIGH_REWARD_LIMIT:
         record['daily_high'] = {'day': today, 'count': used + 1}
-    return False
+        return 'daily'
+    return None
+
+
+def scene_contact(scene, nid):
+    realm = SCENE_REALMS.get(scene)
+    return realm is not None and (nid == realm['exit'] or
+                                  0 <= nid - realm['npc'][1] < len(realm['steps']))
+
+
+def unlocked_heroes(record):
+    if cleared_steps(record, YIN) == len(YIN_STEPS):
+        return (*STARTING_HEROES, YIN_COMPANION)
+    return STARTING_HEROES
 
 
 def scene_guide(game):
-    if game.character['map_id'] != STAGE_NPC[0]:
+    realm = SCENE_REALMS.get(game.character['map_id'])
+    if realm is None:
         return ()
-    x, y = STAGE_CELL
-    guide = dict(id=STAGE_NPC[1], name='玉清道人', title='两仪之阳·起',
-                 type=4345, class_type=1, x=x * 20, y=y * 20, dir=4, layer=1, member_click=1)
-    return (packet(1589, ['oci_npc'], [guide]),)
+    contacts = [(realm['npc'][1] + index, row['contact'], stage_title(index, realm), row['model'], row['cell'])
+                for index, row in enumerate(realm['steps'])]
+    contacts.append((realm['exit'], realm['exit_name'], realm['exit_hint'], 4320, realm['exit_cell']))
+    return tuple(packet(1589, ['oci_npc'], [dict(id=nid, name=name, title=title,
+                       type=model, class_type=1, x=x * 20, y=y * 20, dir=4, layer=1, member_click=1)])
+                 for nid, name, title, model, (x, y) in contacts)
 
 
 class Liangyi:
@@ -87,18 +166,33 @@ class Liangyi:
             speaker=NPC[1],
         )
 
-    def stage_menu(self):
+    def stage_menu(self, nid):
         from native946_npc_services import NpcServices
 
-        self.validate_npc(STAGE_NPC)
-        return NpcServices(self.game)._menu(
-            STAGE_NPC[1], '此处为两仪之阳·起，推荐挑战等级80。', [
-                ('直接挑战', dict(kind=ACTION, op='fight')),
-                ('我想调整助战', dict(kind=ACTION, op='hire')),
-                ('取消', dict(kind='close_dialogue')),
-                ('返回长安', dict(kind=ACTION, op='exit')),
-            ], speaker=STAGE_NPC[1],
-        )
+        scene = self.game.character['map_id']
+        self.validate_npc((scene, nid))
+        realm = SCENE_REALMS[scene]
+        steps = realm['steps']
+        with self.progression.transaction(write=False) as db:
+            current = next_step(self.read_roster(db), realm)
+        if nid == realm['exit']:
+            text = '挑战完当前幻境的所有试炼后，可前往下一境。'
+            choices = [('前往下一关', dict(kind=ACTION, op='next_realm')),
+                       ('返回长安', dict(kind=ACTION, op='exit')),
+                       ('取消', dict(kind='close_dialogue'))]
+        else:
+            index = nid - realm['npc'][1]
+            text = f"此处为{stage_title(index, realm)}，推荐挑战等级{steps[index]['recommendation']}。"
+            choices = [('我想调整助战', dict(kind=ACTION, op='hire')),
+                       ('取消', dict(kind='close_dialogue')),
+                       ('返回长安', dict(kind=ACTION, op='exit'))]
+            if index == current:
+                choices.insert(0, ('直接挑战', dict(kind=ACTION, op='fight')))
+            elif current == len(steps):
+                text += f"#r本轮四场已经完成，请到{realm['exit_name']}处离开。"
+            else:
+                text += f'#r本轮请前往{stage_title(current, realm)}继续。'
+        return NpcServices(self.game)._menu(nid, text, choices, speaker=nid)
 
     def validate_npc(self, location):
         from native946_npc_services import NpcServices
@@ -106,11 +200,15 @@ class Liangyi:
         char = self.game.character
         if char['map_id'] != location[0]:
             raise ValueError('请前往对应的两仪幻境联系人。')
-        if location == STAGE_NPC:
+        if scene_contact(*location):
             if self.game.battle:
                 raise ValueError('请先结束战斗。')
-            if max(abs(char['x'] - STAGE_CELL[0]), abs(char['y'] - STAGE_CELL[1])) > 12:
-                raise ValueError('请走近玉清道人。')
+            realm = SCENE_REALMS[location[0]]
+            nid = location[1]
+            cell = realm['exit_cell'] if nid == realm['exit'] else realm['steps'][nid - realm['npc'][1]]['cell']
+            x, y = cell
+            if max(abs(char['x'] - x), abs(char['y'] - y)) > 12:
+                raise ValueError('请走近当前试炼的联系人。')
         else:
             NpcServices(self.game).validate(location[1])
 
@@ -131,13 +229,25 @@ class Liangyi:
             self.validate_npc(NPC)
             reply = self.hire_panel() if action['request'] == 3252 else self.challenge_panel()
             return self.game.close_npc_dialogue(), reply
-        if nid != STAGE_NPC[1]:
+        scene = self.game.character['map_id']
+        if not scene_contact(scene, nid):
             raise ValueError('两仪幻境对话选项无效。')
-        self.validate_npc(STAGE_NPC)
+        self.validate_npc((scene, nid))
+        realm = SCENE_REALMS[scene]
         if action.get('op') == 'hire':
             return self.game.close_npc_dialogue(), self.hire_panel()
         if action.get('op') == 'fight':
-            return self.game.defer_packets(self.start)
+            return self.game.defer_packets(lambda: self.start(nid))
+        if action.get('op') == 'next_realm':
+            if nid != realm['exit']:
+                raise ValueError('请前往当前幻境的传送点。')
+            with self.progression.transaction(write=False) as db:
+                record = self.read_roster(db)
+            if next_step(record, realm) < len(realm['steps']):
+                raise ValueError(f"请先完成本轮{realm['title']}的四场试炼。")
+            if realm is YANG:
+                return self.enter(YIN)
+            raise ValueError('两仪之阴已通关。太一径暂未开放，可从这里返回长安。')
         if action.get('op') == 'exit':
             from native946_map import load_map
             from native946_world import world
@@ -147,8 +257,10 @@ class Liangyi:
             return self.transfer(NPC[0], arrival)
         raise ValueError('两仪幻境对话选项无效。')
 
-    def start(self):
-        self.validate_npc(STAGE_NPC)
+    def start(self, nid):
+        scene = self.game.character['map_id']
+        self.validate_npc((scene, nid))
+        realm = SCENE_REALMS[scene]
         self.validate_solo()
         game = self.game
         cid = self.progression.cid
@@ -156,10 +268,15 @@ class Liangyi:
         if game.battle or cid in service.battles:
             raise ValueError('请先结束战斗。')
         with self.progression.transaction(write=False) as db:
-            roster = self.read_roster(db)['roster']
+            record = self.read_roster(db)
+        step = next_step(record, realm)
+        if ((realm is YIN and cleared_steps(record) < len(YANG_STEPS))
+                or step >= len(realm['steps']) or nid != realm['npc'][1] + step):
+            raise ValueError('本轮试炼进度已变化，请与当前场次的联系人重新对话。')
         saved = {key: getattr(game, key) for key in ('battle', 'dialog_open', 'dialog_npc', 'dialog_actions')}
         try:
-            battle = FirstYangBattle(game, roster)
+            battle_class = YangBattle if realm is YANG else YinBattle
+            battle = battle_class(game, record['roster'], step)
             messages = battle.entry(game)
         except BaseException:
             service.battles.pop(cid, None)
@@ -179,38 +296,50 @@ class Liangyi:
             attributes = self.progression.attribute_values()
         today, monday = reward_period()
         weekly_cleared = int(record.get('first_yang_week') == monday)
+        weekly_cleared += sum(week == monday for week in record.get('yang_weeks', {}).values())
+        yin_weekly = sum(week == monday for week in record.get('yin_weeks', {}).values())
+        weekly_realm = 1
+        if yin_weekly:
+            weekly_realm, weekly_cleared = 2, yin_weekly
+        unlocked_level = 2 if cleared_steps(record) == len(YANG_STEPS) else 1
         return packet(
             3241,
             ['number', 'number', 'number', ('array', 'number'), ('array', 'number'),
              'number', 'number', 'number', 'number', 'number'],
-            [1, attributes['Evaluate'], attributes['EquipScore'], record['roster'], [],
-             daily_high_count(record, today), DAILY_HIGH_REWARD_LIMIT, 1, weekly_cleared, 0],
+            [unlocked_level, attributes['Evaluate'], attributes['EquipScore'], record['roster'], [],
+             daily_high_count(record, today), DAILY_HIGH_REWARD_LIMIT, weekly_realm, weekly_cleared, 0],
         )
 
     def scene_info(self, level):
         if not 1 <= level <= len(SCENES):
             raise ValueError('两仪幻境关卡编号无效。')
         description = EARLY_SCENE_DETAILS.get(level, '幻境尚被迷雾笼罩。')
-        if level == 1:
-            description += '#r#Y当前开放第一场「两仪之阳·起」。#n'
+        realm = REALMS.get(level)
+        cleared = 0
+        unlock = False
+        if realm:
+            with self.progression.transaction(write=False) as db:
+                record = self.read_roster(db)
+            cleared = cleared_steps(record, realm)
+            unlock = realm is YANG or cleared_steps(record) == len(YANG_STEPS)
+        if unlock:
+            description += '#r#Y当前开放起、承、转、合四场试炼。#n'
+        elif realm is YIN:
+            description += '#r#Y通过两仪之阳后开放。#n'
         else:
             description += '#r#Y该关卡暂未开放。#n'
         # The classic official panel image gives the first scene's recommendations.
         evaluation, equip_score = (2000, 2500) if level == 1 else (0, 0)
-        cleared = 0
-        if level == 1:
-            with self.progression.transaction(write=False) as db:
-                cleared = int(bool(self.read_roster(db).get('first_yang_cleared')))
         return packet(
             3239, ['string', 'string', *(['number'] * 5)],
             [SCENES[level - 1], description, evaluation, equip_score, level, cleared,
              DOCUMENTED_STEP_TOTALS.get(level, 0)],
         )
 
-    def hire_panel(self, roster=None):
-        if roster is None:
+    def hire_panel(self, record=None):
+        if record is None:
             with self.progression.transaction(write=False) as db:
-                roster = self.read_roster(db)['roster']
+                record = self.read_roster(db)
         # The UI consumes matching arrays. An empty ability table leaves the
         # unverified attribute scaling out of the companion details.
         def companion_fields(heroes):
@@ -220,16 +349,16 @@ class Liangyi:
         companion_types = [('array', 'number')] * 3 + [('array', 'string')]
         return packet(
             3240, ['number', *companion_types, *companion_types],
-            [COMPANION_LIMIT, *companion_fields(roster), *companion_fields(STARTING_HEROES)],
+            [COMPANION_LIMIT, *companion_fields(record['roster']), *companion_fields(unlocked_heroes(record))],
         )
 
     def update_roster(self, mid, hero, strategy):
-        if hero not in STARTING_HEROES:
-            raise ValueError('请先解锁该助战英雄。')
         if mid == 3247 and strategy != INITIAL_STRATEGY:
             raise ValueError('当前契合度只开放明哲保身。')
         with self.progression.transaction() as db:
             record = self.read_roster(db)
+            if hero not in unlocked_heroes(record):
+                raise ValueError('请先解锁该助战英雄。')
             roster = record['roster']
             if mid == 3247 and hero not in roster:
                 if len(roster) >= COMPANION_LIMIT:
@@ -239,12 +368,15 @@ class Liangyi:
             elif mid == 3245 and hero in roster:
                 roster.remove(hero)
                 save(db, self.progression.cid, ACTION, record)
-        return self.hire_panel(roster)
+        return self.hire_panel(record)
 
     def receive(self, mid, reader):
-        location = STAGE_NPC if (self.game.character['map_id'] == STAGE_NPC[0]
-                                 and mid in (3243, 3245, 3247, 3252)) else NPC
-        self.validate_npc(location)
+        in_trial = self.game.character['map_id'] in SCENE_REALMS
+        if in_trial and mid in (3243, 3245, 3247, 3252):
+            if self.game.battle:
+                raise ValueError('请先结束战斗。')
+        else:
+            self.validate_npc(NPC)
         first = reader.integer() if 3243 <= mid <= 3251 and mid != 3246 else None
         strategy = reader.integer() if mid in (3243, 3247) else None
         reader.finish()
@@ -259,10 +391,10 @@ class Liangyi:
             return self.update_roster(mid, first, strategy)
         if mid == 3243:
             with self.progression.transaction(write=False) as db:
-                roster = self.read_roster(db)['roster']
-            if first not in roster or strategy != INITIAL_STRATEGY:
+                record = self.read_roster(db)
+            if first not in record['roster'] or strategy != INITIAL_STRATEGY:
                 raise ValueError('该助战未出战或作战方针尚未解锁。')
-            return self.hire_panel(roster)
+            return self.hire_panel(record)
         if mid == 3254:
             return packet(3242, [('array', 'number'), 'string'], [[], '{}'])
         if mid == 3248:
@@ -271,20 +403,46 @@ class Liangyi:
             raise ValueError('暂无可领取的两仪幻境排行奖励。')
         if mid in (3250, 3251):
             raise ValueError('尚未解锁可使用的神魔技能。')
-        if first != 1:
-            raise ValueError('当前开放两仪之阳的第一场试炼。')
-        self.validate_solo()
+        realm = REALMS.get(first)
+        if realm is None:
+            raise ValueError('当前开放两仪之阳和两仪之阴。')
+        return self.enter(realm)
+
+    def enter(self, realm):
         from native946_world import world
 
-        scene = STAGE_NPC[0]
-        return self.transfer(scene, world().scene(scene)['arrival'])
+        self.validate_solo()
+        scene = realm['npc'][0]
+        with self.progression.transaction() as db:
+            record = self.read_roster(db)
+            if realm is YIN and cleared_steps(record) < len(YANG_STEPS):
+                raise ValueError('请先完成两仪之阳的四场试炼。')
+            if next_step(record, realm) == len(realm['steps']):
+                record[f"{realm['key']}_next"] = 0
+                save(db, self.progression.cid, ACTION, record)
+            return self.transfer(scene, world().scene(scene)['arrival'])
 
 
-class FirstYangBattle(WildBattle):
-    def __init__(self, game, roster):
+def enemy_templates(rows):
+    for name, model, hp, attack, defense, initiative, *spell in rows:
+        stats = dict(hpmax=hp, mpmax=100, attack=attack, defense=defense, initiative=initiative)
+        if spell:
+            skills, chance, interval, power = spell[0]
+            stats.update(skills=dict.fromkeys(skills, 1), enemy_spell_percent=chance,
+                         enemy_spell_interval=interval, local_spell_damage=power)
+        yield dict(name=name, type=model, guardian_type=0, combat_stats=stats)
+
+
+class TrialBattle(WildBattle):
+    def __init__(self, game, roster, step, realm):
+        self.step = step
+        self.realm = realm
+        self.trial = realm['steps'][step]
+        self.legacy_first = realm is YANG and step == 0
+        enemies = LOCAL['enemies'] if self.legacy_first else list(enemy_templates(self.trial['enemies']))
         super().__init__(game, [game], dict(
-            scene_name=SCENES[0], levels=[CLASSIC_ENTRY_LEVEL] * 2,
-            fixed_roster=True, enemies=LOCAL['enemies'], immediate_defeat=True,
+            scene_name=stage_title(step, realm), levels=[self.trial['recommendation']] * 2,
+            fixed_roster=True, enemies=enemies, immediate_defeat=True,
         ))
         hero = self.state['fighters'][self.leader]
         stats = LOCAL['companion_stats']
@@ -302,6 +460,32 @@ class FirstYangBattle(WildBattle):
             return [dict(kind='attack', target=target['id'], skill=10, mana=0)] if target else []
         return super().actor_orders(fid)
 
+    def remove_enemy(self, runtime, enemy):
+        enemy['removed'] = True
+        runtime.out.append(packet(2137, ['number'], [enemy['id']]))
+
+    def reinforce(self, runtime, additions, notice):
+        runtime.out.append(screen_notice(notice))
+        occupied = {enemy['slot'] for enemy in self.enemies()}
+        available = (slot for slot in range(1, ENEMY_SLOTS + 1) if slot not in occupied)
+        fid = max(f['id'] for f in runtime.fighters.values() if f['kind'] == 'enemy')
+        game = self.games[self.leader]
+        level = self.trial['recommendation']
+        for slot, template in zip(available, enemy_templates(additions)):
+            for old in list(runtime.fighters.values()):
+                if old['camp'] == 3 and old['slot'] == slot and not old.get('removed'):
+                    self.remove_enemy(runtime, old)
+            fid += 1
+            stats = template['combat_stats']
+            enemy = dict(stats, id=fid, name=template['name'], type=template['type'],
+                         guardian_type=0, kind='enemy', camp=3, slot=slot, level=level,
+                         hp=stats['hpmax'], mp=stats['mpmax'], exit_on_defeat=True,
+                         removed=False, captured=False)
+            runtime.fighters[fid] = enemy
+            runtime.prepare(enemy)
+            runtime.out.append(game.fighter(fid, enemy['type'], enemy['name'], 3, 2, slot, level, mid=2128))
+            runtime.bars(enemy, initialize=True)
+
     def settle(self, db, victory):
         if self.state['settled']:
             return
@@ -312,13 +496,25 @@ class FirstYangBattle(WildBattle):
             return
         route = Liangyi(game)
         record = route.read_roster(db)
-        reward = dict(LOCAL['victory'])
-        reward['weekly_first'] = record_first_yang_victory(record)
-        weekly_bonus = LOCAL.get('weekly_first_bonus')
-        if weekly_bonus and (due_weeks := record.pop('first_yang_bonus_due', [])):
-            reward['weekly_awards'] = len(due_weeks)
-            reward['experience'] += weekly_bonus['experience'] * len(due_weeks)
-            reward['condensation_experience'] += weekly_bonus['condensation_experience'] * len(due_weeks)
+        if next_step(record, self.realm) != self.step:
+            raise ValueError('两仪幻境的试炼进度已经变化。')
+        base = LOCAL['victory'] if self.legacy_first else self.trial['victory']
+        record_victory = record_yang_victory if self.realm is YANG else record_yin_victory
+        unlocked_before = self.realm is YIN and YIN_COMPANION in unlocked_heroes(record)
+        category = record_victory(record, self.step)
+        reward = dict(base) if category else dict.fromkeys(base, 0)
+        reward['category'] = category
+        if self.legacy_first:
+            weekly_bonus = LOCAL.get('weekly_first_bonus')
+            if weekly_bonus and (due_weeks := record.pop('first_yang_bonus_due', [])):
+                reward['weekly_awards'] = len(due_weeks)
+                for key in ('experience', 'condensation_experience'):
+                    reward[key] += weekly_bonus[key] * len(due_weeks)
+        elif category == 'weekly':
+            # Extend the same local weekly uplift approved for the first trial.
+            reward['weekly_awards'] = 1
+            reward['experience'] += base['experience']
+            reward['condensation_experience'] += 2 * base['condensation_experience']
         initial_pet = next(iter(self.state['participants'][cid]), None)
         char = game.character
         awarded = game.characters.settle_battle(
@@ -340,19 +536,22 @@ class FirstYangBattle(WildBattle):
                 amount = reward['guardian_experience'] if pet['id'] == initial_pet else 0
                 game.summons.settle(pet['id'], self.id, pet['hp'], pet['mp'], True,
                                     experience=amount, neidan_experience=0, stunt_experience=0)
-            x, y = VICTORY_CELL
-            scene = STAGE_NPC[0]
+            x, y = self.trial['landing']
+            scene = self.realm['npc'][0]
             revision = game.characters.change_scene(char['owner'], cid, scene, scene, x, y,
                                                      char.get('position_revision', 0))
             char.update(x=x, y=y, position_revision=revision)
             self.state['rewards'] = {cid: reward}
+            if self.realm is YIN and not unlocked_before and YIN_COMPANION in unlocked_heroes(record):
+                self.state['yin_companion_unlocked'] = True
         self.state['settled'] = True
 
     def finish(self, victory):
         if victory and self.state['phase'] != 'finished':
             game = self.games[self.leader]
-            game.last_path = {VICTORY_CELL}
-            game._arrival_guard = VICTORY_CELL
+            landing = tuple(self.trial['landing'])
+            game.last_path = {landing}
+            game._arrival_guard = landing
         super().finish(victory)
 
     def finish_messages(self, cid, victory):
@@ -361,14 +560,90 @@ class FirstYangBattle(WildBattle):
         reward = self.state.get('rewards', {}).get(cid)
         if reward is None:
             return ()
+        realm = self.realm
+        if self.step + 1 < len(realm['steps']):
+            progress_notice = f'本场已完成，请前往{stage_title(self.step + 1, realm)}。'
+        else:
+            progress_notice = f"{realm['title']}四场试炼已完成，请前往{realm['exit_name']}。"
+        progress = (text_notice(progress_notice),)
+        if self.state.get('yin_companion_unlocked'):
+            progress += (text_notice('已解锁助战英雄幽冥鬼将。'),)
+        if not reward['category'] and not reward.get('weekly_awards'):
+            return (text_notice('今日两仪幻境的高额奖励次数已用完。'), *progress)
         pet = next(iter(self.state['participants'][cid].values()), None)
         guardian = [(pet['name'], reward['guardian_experience'])] if pet else []
         lines = experience_notice_lines(reward['experience'], guardian, highlighted=True)
         weekly_awards = reward.get('weekly_awards', 0)
         if weekly_awards:
-            lines.insert(0, f'两仪之阳·起已结算{weekly_awards}份周首胜奖励。')
-        elif reward.get('weekly_first'):
-            lines.insert(0, '已记录两仪之阳·起的本周首胜。')
+            lines.insert(0, f'{stage_title(self.step, realm)}已结算{weekly_awards}份周首胜奖励。')
+        elif reward['category'] == 'weekly':
+            lines.insert(0, f'已记录{stage_title(self.step, realm)}的本周首胜。')
         lines.extend((f"你获得了#G{reward['zhenqi']}#n真气。",
                       f"你获得了#G{reward['condensation_experience']}#n凝气经验。"))
-        return (screen_notice('#r'.join(lines)),)
+        return (screen_notice('#r'.join(lines)), *progress)
+
+
+class YangBattle(TrialBattle):
+    def __init__(self, game, roster, step):
+        super().__init__(game, roster, step, YANG)
+
+    def after_round(self, runtime):
+        additions = self.trial.get('reinforcements')
+        if not additions or self.state.get('yang_reinforced') or not self.allies():
+            return
+        if any(enemy['name'] != self.trial.get('persistent_boss') for enemy in self.enemies()):
+            return
+        self.state['yang_reinforced'] = True
+        self.reinforce(runtime, additions, self.trial['reinforcement_trigger'])
+
+
+class YinBattle(TrialBattle):
+    def __init__(self, game, roster, step):
+        super().__init__(game, roster, step, YIN)
+
+    def on_round_start(self, runtime):
+        living = self.enemies()
+        rules = self.trial['mechanic']
+        if self.step == 1:
+            soul = next((enemy for enemy in living if enemy['name'] == '墨吏邪魂'), None)
+            if soul:
+                runtime.out.append(screen_notice('邪魂愤怒了，全员受到损伤。'))
+                targets = self.allies()
+                if targets:
+                    runtime.group(soul, targets, rules['effect_skill'])
+                    for target in targets:
+                        runtime.damage(soul, target, max(1, target['hpmax'] * rules['damage_percent'] // 100),
+                                       'fire', active=False, fixed_power=True, allow_protection=False)
+                    runtime.end()
+        elif self.step == 2:
+            healer = next((enemy for enemy in living if enemy['name'] == '爱别离'), None)
+            if healer:
+                self.heal_enemies(runtime, healer, rules['round_heal_percent'])
+
+    def heal_enemies(self, runtime, healer, percent):
+        for enemy in self.enemies():
+            if enemy is not healer and enemy['hp'] < enemy['hpmax']:
+                runtime.heal(healer, enemy, max(1, enemy['hpmax'] * percent // 100))
+
+    def after_action(self, runtime):
+        if not self.allies():
+            return
+        living = self.enemies()
+        if self.step == 0 and len(living) == 1 and living[0]['name'] == '幽卒·贪':
+            self.remove_enemy(runtime, living[0])
+            runtime.out.append(screen_notice('幽卒·贪逃跑成功。'))
+        elif self.step == 1 and not self.state.get('yin_reinforced'):
+            if not any(enemy['name'] == '墨吏邪魂' for enemy in living):
+                self.state['yin_reinforced'] = True
+                self.reinforce(runtime, self.trial['reinforcements'], '暴怒的贪魂现身。')
+        elif self.step == 2 and not self.state.get('yin_death_healed'):
+            healer = next(enemy for enemy in runtime.fighters.values()
+                          if enemy['kind'] == 'enemy' and enemy['name'] == '爱别离')
+            if healer['hp'] <= 0:
+                self.state['yin_death_healed'] = True
+                if living:
+                    runtime.out.append(screen_notice('爱别离消散，敌人气血大幅回升。'))
+                    self.heal_enemies(runtime, healer, self.trial['mechanic']['death_heal_percent'])
+
+    def after_round(self, runtime):
+        self.after_action(runtime)

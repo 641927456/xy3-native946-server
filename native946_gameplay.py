@@ -496,8 +496,8 @@ class NativeGameplay(BattleActions):
         dungeon=DungeonRoute(self)
         stage=dungeon.look(nid)
         if stage is not None:return stage
-        from native946_liangyi import STAGE_NPC as LIANGYI_STAGE, Liangyi
-        if (c['map_id'], nid) == LIANGYI_STAGE:return Liangyi(self).stage_menu()
+        from native946_liangyi import Liangyi, scene_contact
+        if scene_contact(c['map_id'],nid):return Liangyi(self).stage_menu(nid)
         quests=Quests(self)
         if include_school_visit:
             visit=quests.visit_menu(nid)
@@ -1059,7 +1059,7 @@ class NativeGameplay(BattleActions):
         if not self.dialog_open or not 1<=choice<=len(actions):return False
         action=actions[choice-1]
         return isinstance(action,dict) and (action.get('kind') in ('bank','pawnshop','medicine','merchant','shengzhu','task_rules','story','activity','close_dialogue','shangyu_exchange','laoqiu') or
-                    (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit')) or
+                    (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit', 'next_realm')) or
                     (action.get('kind')=='cosmetic' and action['op'] in ('specmall','shop_catalog','shop_catalog_detail','shop_npcs','classified_mall')) or
                     (action.get('kind')=='storage' and action['op']=='open') or
                     (action.get('kind')=='workshop' and action['op'] not in ('join','study','advance','forge_confirm')) or
