@@ -50,12 +50,26 @@ class DailyContentTests(unittest.TestCase):
         p.set_vitals(state['hpmax'], state['mpmax'])
 
     def fight(self, battle):
-        for _ in range(12):
+        from native946_combat_control import blocked
+
+        # 神器试炼怪物有控制法术：被控的单位改交防御指令，否则双方会互锁。
+        # 给足回合数再判定超时。
+        for _ in range(40):
             if battle.state['phase'] == 'finished':
                 return
-            for g in battle.games.values():
-                if battle.state['phase'] == 'input':
-                    self.call(g, 2177, 3, 0)
+            if battle.state['phase'] == 'input':
+                for cid, g in battle.games.items():
+                    if battle.state['phase'] != 'input':break
+                    actor = battle.pending_actor(cid)
+                    if actor is None:continue
+                    if blocked(battle.state['fighters'][actor], battle.state['round']):
+                        self.call(g, 2178 if actor == cid else 2182, 1)
+                        continue
+                    enemies = battle.enemies()
+                    if enemies:
+                        self.call(g, 2177 if actor == cid else 2181, 3, enemies[0]['id'])
+                    else:
+                        self.call(g, 2178 if actor == cid else 2182, 1)
             if battle.state['phase'] == 'drawing':
                 for g in battle.games.values():
                     self.call(g, 2184)
@@ -114,7 +128,15 @@ class DailyContentTests(unittest.TestCase):
 
     def talk(self, scene, nid):
         npc = world().npc(scene, nid)
-        self.position(self.a, scene, *load_map(scene).nearest_walkable(npc['x'] // 20, npc['y'] // 20))
+        if npc is not None:
+            x, y = npc['x'] // 20, npc['y'] // 20
+        else:
+            from native946_field_trials import _relic_spawn
+            spawn = _relic_spawn(self.a)
+            if spawn is None or spawn['id'] != nid:
+                raise AssertionError('NPC 不存在：%s/%s' % (scene, nid))
+            x, y = spawn['x'], spawn['y']
+        self.position(self.a, scene, *load_map(scene).nearest_walkable(x, y))
         return self.call(self.a, 1034, nid)
 
     def choose(self, nid, choice):
@@ -1144,7 +1166,7 @@ class DailyContentTests(unittest.TestCase):
     def test_relic_requires_three_eligible_members_and_settles_shared_battle(self):
         from time import time
         from native946_double_time import load, save
-        from native946_field_trials import _progress
+        from native946_field_trials import _progress, relic_npc_id
 
         self.open_npc(2001,6859)
         self.choose(6859,1)
@@ -1156,6 +1178,10 @@ class DailyContentTests(unittest.TestCase):
         replies=self.choose(6859,1)
         self.assertEqual(self.a.character['map_id'],2384,
                          [p.decode('gb18030','replace') for p in replies if mid(p)==98])
+        self.assertEqual((self.a.character['x'],self.a.character['y']),(69,139))
+        trace,listing=self.a.progression.task_records()
+        self.assertTrue(any(row['id']==970001 for row in trace),trace)
+        self.assertIn(970001,listing['其他'])
         runs=[_progress(game)['runs']['relic'] for game in self.games]
         self.assertEqual(len({run['id'] for run in runs}),1)
         self.assertTrue(all(game.character['map_id']==2384 for game in self.games))
@@ -1164,18 +1190,79 @@ class DailyContentTests(unittest.TestCase):
             double=load(db,self.a.progression.cid,now)
             double['expires']=now+3600
             save(db,self.a.progression.cid,double)
-        self.open_npc(2384,6809)
-        self.choose(6809,1)
+        guard=relic_npc_id(1)
+        self.open_npc(2384,guard)
+        self.assertIn('本周尚未击杀',self.open_npc(2384,guard)[1])
+        self.choose(guard,1)
         battle=self.a._wild_battle
         self.assertEqual(len(battle.games),3)
+        self.assertEqual([enemy['name'] for enemy in battle.enemies()],
+                         ['巡山小妖★','小钻风★','小钻风★','小钻风★','巡山小妖★'])
+        self.assertEqual([enemy['type'] for enemy in battle.enemies()],
+                         [4353,4587,4587,4587,4353])
+        from native946_field_trials import (HERO_NAME_COLORS, NAME_COLOR_CALIBRATION,
+                                             PET_NAME_COLOR, RELIC_STAGES, RELIC_STARS)
+        # 昵称里不能再拼颜色标记：客户端名牌不解析富文本，标记会被原样画出来。
+        self.assertEqual(battle.display_name(battle.enemies()[0]),'巡山小妖★')
+        for color,enemy in zip(NAME_COLOR_CALIBRATION,battle.enemies()):
+            self.assertEqual(battle.name_color(enemy),color)
+        self.assertTrue(callable(getattr(battle,'enemy_action',None)))
+        self.assertEqual(len(RELIC_STAGES),10)
+        self.assertEqual([len(stage['enemies']) for stage in RELIC_STAGES],
+                         [5,5,7,4,5,7,7,8,8,8])
+        self.assertEqual([name for name,_ in RELIC_STAGES[1]['enemies']],
+                         ['酒未央','宏罗','易水寒','珠沙华','画魂'])
+        self.assertEqual(RELIC_STARS,{'简单':1,'普通':2,'困难':3,'挑战':3})
+        hero=battle.state['fighters'][self.a.progression.cid]
+        pet=next((f for f in battle.state['fighters'].values() if f['kind']=='pet'),None)
+        if pet:
+            self.assertEqual(battle.display_name(pet),pet['name'])
+            self.assertEqual(battle.name_color(pet),PET_NAME_COLOR)
+        original=self.a.progression.snapshot
+        for rebirth,color in enumerate(HERO_NAME_COLORS):
+            self.a.progression.snapshot=lambda r=rebirth: dict(original(),rebirth=r)
+            try:self.assertEqual(battle.name_color(hero),color)
+            finally:self.a.progression.snapshot=original
+        from random import Random
+        class FakeRng:
+            def __init__(self,values):self.values=iter(values)
+            def randrange(self,stop):return next(self.values)%stop
+        class FakeRuntime:
+            def __init__(self,values):self.rng=FakeRng(values);self.out=[]
+            def cast(self,actor,sid,target):self.out.append(('cast',sid))
+            def attack(self,actor,target):self.out.append(('attack',))
+        actor={'hp':10,'removed':False}
+        targets=[{'id':1}]
+        for values,expected in [((0,44,0),('cast',53)),((0,45,34,0),('cast',6104)),((0,45,35),('attack',))]:
+            fake=FakeRuntime(values)
+            self.assertTrue(battle.enemy_action(fake,actor,targets))
+            self.assertEqual(fake.out[-1],expected)
         for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
         self.fight(battle)
         for game in self.games:
-            self.assertEqual(_progress(game)['relic_stars'],1)
-            self.assertEqual(_progress(game)['relic_high'],29)
+            value=_progress(game)
+            self.assertEqual(value['relic_stars'],1)
+            self.assertEqual(value['relic_high'],19)
+            self.assertEqual(value['runs']['relic']['stage'],2)
+            self.assertIn('1:简单',value['relic_week_kills'])
+        trace,listing=self.a.progression.task_records()
+        self.assertTrue(any(row['id']==970002 for row in trace),trace)
+        self.assertIn(970002,listing['其他'])
         awards=battle.state['rewards']
         xp=[awards[g.progression.cid]['experience'] for g in self.games]
         self.assertEqual(xp[0],2*xp[1])
+        guard=relic_npc_id(2)
+        self.open_npc(2384,guard)
+        self.choose(guard,1)
+        battle=self.a._wild_battle
+        for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
+        self.fight(battle)
+        for game in self.games:
+            value=_progress(game)
+            self.assertEqual(value['relic_stars'],2)
+            self.assertEqual(value['relic_high'],18)
+            self.assertEqual(value['runs']['relic']['stage'],3)
+            self.assertIn('2:简单',value['relic_week_kills'])
         for game in self.games:
             self.position(game,2001,627,31)
             self.svc.drain(game)

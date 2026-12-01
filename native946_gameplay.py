@@ -521,6 +521,8 @@ class NativeGameplay(BattleActions):
         if chain is not None:return chain
         task=quests.look(nid)
         if task is not None:return task
+        from native946_field_trials import is_relic_npc, relic_look
+        if is_relic_npc(nid):return relic_look(self,nid)
         npc = catalog.npc(c['map_id'], nid)
         if npc is None:return None
         if max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:
@@ -568,7 +570,7 @@ class NativeGameplay(BattleActions):
         if self.dialog_npc is not None:
             return self.close_npc_dialogue()
 
-    def fighter(self, fid, role, name, camp, warrior_type, slot=1, level=1, *, mid=2147):
+    def fighter(self, fid, role, name, camp, warrior_type, slot=1, level=1, *, mid=2147, color=0):
         args = [0] * 24
         args[:7] = [fid, warrior_type, role, name, camp, slot, level]
         args[10] = [0, 0, 0]
@@ -591,6 +593,10 @@ class NativeGameplay(BattleActions):
                 if row:args[2],args[8]=ornament_appearance(db,row[0],fid,role)
             args[10]=[a.get('color'+str(i),0) for i in (1,2,3)]
             args[17]=a.get('halo',0);args[18]=a.get('foot_halo',0)
+        # c_init_fighter 原型顺序 id/type/shape/name/allied/place/rei/weapon(byte)/color，
+        # 下标 8 就是名牌颜色（打包 RGB，0 走客户端默认绿）。角色外观的 weapon_color
+        # 也写在下标 8，只有显式传了 color 时才覆盖。
+        if color: args[8] = int(color) & 0xFF
         args[20] = fid
         types=FIGHTER_TYPES
         if mid==2128:

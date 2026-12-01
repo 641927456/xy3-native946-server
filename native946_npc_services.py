@@ -304,8 +304,9 @@ class NpcServices:
         if action['kind']=='laoqiu':
             return self.open_laoqiu(nid)
         if action['kind']=='field_trial':
-            from native946_field_trials import execute, is_mob
-            if action['op']!='close' and not is_mob(nid):self.validate(nid)
+            from native946_field_trials import execute, is_mob, is_relic_npc
+            if action['op']!='close' and not is_mob(nid) and not is_relic_npc(nid):
+                self.validate(nid)
             return execute(self.g,nid,action)
         if action['kind'] == 'arena_practice':
             from native946_npc_quests import enter_quest_battle
