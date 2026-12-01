@@ -1130,6 +1130,8 @@ class Progression:
                                                    'tr':1,'scene_id':2001,'x':302,'y':210,'npc_id':900001,'auto_path':0}} if active else {}}
         from native946_npc_quests import append_task_records
         append_task_records(s,trace,listing)
+        from native946_field_trials import append_task_records as append_field_trials
+        append_field_trials(self,s,trace,listing)
         from native946_task_chain import append_records
         append_records(s.get('task_chain'),trace,listing)
         from native946_campaign import append_records as append_campaign, newbie_trace

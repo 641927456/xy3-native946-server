@@ -33,7 +33,7 @@ REQUESTS={1448,1987,1988,1989,OPEN_BOSS_RECORDS,3705,3707,3742,MIJING_SHOP_EXCHA
 LOTUS_ACTIVITY=11
 VISITOR_ACTIVITY=74
 FIELD_TRIAL_ACTIVITIES={
-    4:'请组队找长安罗炎领取神器试炼。前往狮驼岭收取散逸的阴阳之气。',
+    4:'请至少3人组队到长安（627,31）找罗炎领取神器试炼，前往狮驼岭完成十场守卫试炼。',
     VISITOR_ACTIVITY:'至少3人组队，110级起找长安苍穹月领取。按任务指引清除巡守妖兵后迎战。',
 }
 RECORDS[LOTUS_ACTIVITY]=dict(RECORDS[LOTUS_ACTIVITY],implementation='npc_quest:lotus',reference_kind='lotus',missing=[])

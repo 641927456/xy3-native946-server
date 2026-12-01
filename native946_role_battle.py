@@ -2226,7 +2226,7 @@ def play_round(runtime,orders,db,*,battle=None):
             if a.get('capture_training'):continue
             targets=runtime.enemies(a)
             if not targets:continue
-            enemy_action=getattr(battle,'sanjie_enemy_action',None) if battle else None
+            enemy_action=(getattr(battle,'sanjie_enemy_action',None) or getattr(battle,'enemy_action',None)) if battle else None
             if enemy_action is not None and enemy_action(runtime,a,targets):continue
             if 'enemy_spell_percent' in a:
                 t=runtime.rng.choice(targets)

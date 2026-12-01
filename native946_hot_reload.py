@@ -121,7 +121,7 @@ def reload_modules():
     reload(native946_gameplay)
     reload(native946_game_login)
     for name in ('native946_afei_expansion', 'native946_ordinary_treasure', 'native946_star_challenge',
-                 'native946_local_dungeons', 'native946_liangyi'):
+                 'native946_local_dungeons', 'native946_liangyi', 'native946_field_trials'):
         if name in modules:reload(modules[name])
     import native946_afei_society
     reload(native946_afei_society)
