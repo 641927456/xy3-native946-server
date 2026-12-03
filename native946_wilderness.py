@@ -144,6 +144,7 @@ class WildBattle:
             stats.update(template.get('combat_stats',{}))
             fid=ENEMY_BASE+i
             self.state['fighters'][fid]=dict(stats,id=fid,type=template['type'],name=template['name'],guardian_type=pet_type,
+                                             name_color=template.get('name_color',0),
                                              hp=stats['hpmax'],mp=stats['mpmax'],level=level,
                                              kind='enemy',camp=3,slot=i+1,removed=False,captured=False,
                                              exit_on_defeat=type(self) is WildBattle or zone.get('immediate_defeat',False))
@@ -257,11 +258,15 @@ class WildBattle:
                        [self.zone['battle_map'],formation['enemy'],formation['own'],0,
                         formation['level'],formation['leader'],0,formation['enhance'],formation['officer'],[]])]
         if not self.sparring:result.extend(battle_packets(self))
+        display_name=getattr(self,'display_name',None)
+        name_color=getattr(self,'name_color',None)
         for f in self.state['fighters'].values():
             if f.get('removed'):continue
             if f['kind']=='shadow':continue
             camp = self.client_camp(cid, f)
-            result.append(game.fighter(f['id'],f['type'],f['name'],camp,1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level']))
+            name=display_name(f) if display_name else f['name']
+            color=name_color(f) if name_color else f.get('name_color',0)
+            result.append(game.fighter(f['id'],f['type'],name,camp,1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level'],color=color))
             result.append(game.battle_vitals_packet(f))
             if f['kind']=='hero':
                 from native946_role_battle import fighter_entry
@@ -596,7 +601,12 @@ class WildBattle:
             self.add_pet(g,incoming,hero['slot']+5);hero['role_summon_round']=self.state['round']
             actor=self.current_pet(cid)
             actor['role_special_entry']=True
-            result.append(g.fighter(actor['id'],actor['type'],actor['name'],actor['camp'],3,actor['slot'],actor['level'],mid=2128))
+            display_name=getattr(self,'display_name',None)
+            name_color=getattr(self,'name_color',None)
+            result.append(g.fighter(actor['id'],actor['type'],
+                                    display_name(actor) if display_name else actor['name'],
+                                    actor['camp'],3,actor['slot'],actor['level'],mid=2128,
+                                    color=name_color(actor) if name_color else actor.get('name_color',0)))
             result.append(g.battle_vitals_packet(actor))
             from native946_guardian_magic import skills_packet
             result.append(skills_packet(actor))

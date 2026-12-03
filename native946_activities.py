@@ -33,8 +33,8 @@ REQUESTS={1448,1987,1988,1989,OPEN_BOSS_RECORDS,3705,3707,3742,MIJING_SHOP_EXCHA
 LOTUS_ACTIVITY=11
 VISITOR_ACTIVITY=74
 FIELD_TRIAL_ACTIVITIES={
-    4:'请组队找长安罗炎领取神器试炼。前往狮驼岭收取散逸的阴阳之气。',
-    VISITOR_ACTIVITY:'至少3人组队，110级起找长安苍穹月领取。按任务指引清除巡守妖兵后迎战。',
+    4:'请至少3人组队到长安（627,31）找罗炎领取神器试炼，前往狮驼岭完成十场守卫试炼。',
+    VISITOR_ACTIVITY:'至少3人组队，110级起找长安苍穹月领取。按任务指引逐关对话或战斗，最后找化身苍穹月领奖。',
 }
 RECORDS[LOTUS_ACTIVITY]=dict(RECORDS[LOTUS_ACTIVITY],implementation='npc_quest:lotus',reference_kind='lotus',missing=[])
 DEMON_CHALLENGE=82
@@ -196,11 +196,16 @@ def rule_pages(row):
     if name=='百年后的来客':
         from native946_field_trials import VISITOR_DAILY_HIGH, VISITOR_STAGES
 
-        route='、'.join(stage['scene_name'] for stage in VISITOR_STAGES)
+        route='→'.join(stage.get('npc_name', stage['name']) for stage in VISITOR_STAGES)
         pages.append(
-            f'由队长找长安的苍穹月领取，至少{VISITOR_MIN_TEAM}人组队。'
+            f'由队长找长安的苍穹月领取并选好难度，至少{VISITOR_MIN_TEAM}人组队。'
+            '#r难度在领取时选定，进入任务后不再更改。'
+            '#r共' + str(len(VISITOR_STAGES)) + '段流程：' + route + '→化身苍穹月。'
+            '#r点NPC后选第一项「任务:[百年后的来客（难度）]」触发；对话型给奖，战斗型进固定阵容。'
+            '#r简单：三阶法术30%、普攻70%；困难：前三位全系五阶法术45%，怪物属性2倍、抗性中等；'
+            '挑战：前三位敏1000、高伤特技与混乱昏睡震慑，怪物属性4倍、抗性很高。'
+            '#r困难奖励为简单1.5倍，挑战为简单3倍。'
             '#r简单需110级，困难需封圣120级，挑战需封圣185级。'
-            f'#r依次前往{route}。清完当前场景的巡守妖兵后，再向苍穹月迎战。'
             f'#r每日有{VISITOR_DAILY_HIGH}次高额奖励。可向苍穹月查询队员获得的高额奖励次数。')
     return pages
 
