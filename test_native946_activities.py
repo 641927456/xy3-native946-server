@@ -182,7 +182,9 @@ class ActivityDispatchTests(unittest.TestCase):
         reader.take(1)
         text=reader.string().decode('gb18030')
         for part in ('至少3人组队','简单需110级','封圣120级','封圣185级','查询队员获得的高额奖励次数',
-                     '每日有10次高额奖励','骊山、五原、潼关','巡守妖兵'):
+                     '每日有10次高额奖励','领取时选定',
+                     '流浪汉→小和尚→壮汉→老和尚→老太监→宫女→流氓头子→村民→村长→小孩→李白→孩子母亲→唐玄宗→遗落的战士',
+                     '化身苍穹月','点NPC后选第一项','固定阵容','挑战为简单3倍','敏1000'):
             self.assertIn(part,text)
         self.assertEqual(self.p.snapshot(),before)
 

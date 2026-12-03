@@ -50,12 +50,26 @@ class DailyContentTests(unittest.TestCase):
         p.set_vitals(state['hpmax'], state['mpmax'])
 
     def fight(self, battle):
-        for _ in range(12):
+        from native946_combat_control import blocked
+
+        # 神器试炼怪物有控制法术：被控的单位改交防御指令，否则双方会互锁。
+        # 给足回合数再判定超时。
+        for _ in range(40):
             if battle.state['phase'] == 'finished':
                 return
-            for g in battle.games.values():
-                if battle.state['phase'] == 'input':
-                    self.call(g, 2177, 3, 0)
+            if battle.state['phase'] == 'input':
+                for cid, g in battle.games.items():
+                    if battle.state['phase'] != 'input':break
+                    actor = battle.pending_actor(cid)
+                    if actor is None:continue
+                    if blocked(battle.state['fighters'][actor], battle.state['round']):
+                        self.call(g, 2178 if actor == cid else 2182, 1)
+                        continue
+                    enemies = battle.enemies()
+                    if enemies:
+                        self.call(g, 2177 if actor == cid else 2181, 3, enemies[0]['id'])
+                    else:
+                        self.call(g, 2178 if actor == cid else 2182, 1)
             if battle.state['phase'] == 'drawing':
                 for g in battle.games.values():
                     self.call(g, 2184)
@@ -110,11 +124,21 @@ class DailyContentTests(unittest.TestCase):
 
     def open_npc(self, scene, nid):
         reply = self.talk(scene,nid)
-        return menu(next(p for p in reply if mid(p) == 1025))[1]
+        # 战斗结束的「接下来…」对话可能先入队，取最后一个才是本次菜单。
+        packets = [p for p in reply if mid(p) == 1025]
+        return menu(packets[-1])[1]
 
     def talk(self, scene, nid):
         npc = world().npc(scene, nid)
-        self.position(self.a, scene, *load_map(scene).nearest_walkable(npc['x'] // 20, npc['y'] // 20))
+        if npc is not None:
+            x, y = npc['x'] // 20, npc['y'] // 20
+        else:
+            from native946_field_trials import _relic_spawn, _visitor_spawn
+            spawn = _relic_spawn(self.a) or _visitor_spawn(self.a)
+            if spawn is None or spawn['id'] != nid:
+                raise AssertionError('NPC 不存在：%s/%s' % (scene, nid))
+            x, y = spawn['x'], spawn['y']
+        self.position(self.a, scene, *load_map(scene).nearest_walkable(x, y))
         return self.call(self.a, 1034, nid)
 
     def choose(self, nid, choice):
@@ -1144,7 +1168,7 @@ class DailyContentTests(unittest.TestCase):
     def test_relic_requires_three_eligible_members_and_settles_shared_battle(self):
         from time import time
         from native946_double_time import load, save
-        from native946_field_trials import _progress
+        from native946_field_trials import _progress, relic_npc_id
 
         self.open_npc(2001,6859)
         self.choose(6859,1)
@@ -1156,6 +1180,10 @@ class DailyContentTests(unittest.TestCase):
         replies=self.choose(6859,1)
         self.assertEqual(self.a.character['map_id'],2384,
                          [p.decode('gb18030','replace') for p in replies if mid(p)==98])
+        self.assertEqual((self.a.character['x'],self.a.character['y']),(69,139))
+        trace,listing=self.a.progression.task_records()
+        self.assertTrue(any(row['id']==970001 for row in trace),trace)
+        self.assertIn(970001,listing['其他'])
         runs=[_progress(game)['runs']['relic'] for game in self.games]
         self.assertEqual(len({run['id'] for run in runs}),1)
         self.assertTrue(all(game.character['map_id']==2384 for game in self.games))
@@ -1164,18 +1192,79 @@ class DailyContentTests(unittest.TestCase):
             double=load(db,self.a.progression.cid,now)
             double['expires']=now+3600
             save(db,self.a.progression.cid,double)
-        self.open_npc(2384,6809)
-        self.choose(6809,1)
+        guard=relic_npc_id(1)
+        self.open_npc(2384,guard)
+        self.assertIn('本周尚未击杀',self.open_npc(2384,guard)[1])
+        self.choose(guard,1)
         battle=self.a._wild_battle
         self.assertEqual(len(battle.games),3)
+        self.assertEqual([enemy['name'] for enemy in battle.enemies()],
+                         ['巡山小妖★','小钻风★','小钻风★','小钻风★','巡山小妖★'])
+        self.assertEqual([enemy['type'] for enemy in battle.enemies()],
+                         [4353,4587,4587,4587,4353])
+        from native946_field_trials import (HERO_NAME_COLORS, NAME_COLOR_CALIBRATION,
+                                             PET_NAME_COLOR, RELIC_STAGES, RELIC_STARS)
+        # 昵称里不能再拼颜色标记：客户端名牌不解析富文本，标记会被原样画出来。
+        self.assertEqual(battle.display_name(battle.enemies()[0]),'巡山小妖★')
+        for color,enemy in zip(NAME_COLOR_CALIBRATION,battle.enemies()):
+            self.assertEqual(battle.name_color(enemy),color)
+        self.assertTrue(callable(getattr(battle,'enemy_action',None)))
+        self.assertEqual(len(RELIC_STAGES),10)
+        self.assertEqual([len(stage['enemies']) for stage in RELIC_STAGES],
+                         [5,5,7,4,5,7,7,8,8,8])
+        self.assertEqual([name for name,_ in RELIC_STAGES[1]['enemies']],
+                         ['酒未央','宏罗','易水寒','珠沙华','画魂'])
+        self.assertEqual(RELIC_STARS,{'简单':1,'普通':2,'困难':3,'挑战':3})
+        hero=battle.state['fighters'][self.a.progression.cid]
+        pet=next((f for f in battle.state['fighters'].values() if f['kind']=='pet'),None)
+        if pet:
+            self.assertEqual(battle.display_name(pet),pet['name'])
+            self.assertEqual(battle.name_color(pet),PET_NAME_COLOR)
+        original=self.a.progression.snapshot
+        for rebirth,color in enumerate(HERO_NAME_COLORS):
+            self.a.progression.snapshot=lambda r=rebirth: dict(original(),rebirth=r)
+            try:self.assertEqual(battle.name_color(hero),color)
+            finally:self.a.progression.snapshot=original
+        from random import Random
+        class FakeRng:
+            def __init__(self,values):self.values=iter(values)
+            def randrange(self,stop):return next(self.values)%stop
+        class FakeRuntime:
+            def __init__(self,values):self.rng=FakeRng(values);self.out=[]
+            def cast(self,actor,sid,target):self.out.append(('cast',sid))
+            def attack(self,actor,target):self.out.append(('attack',))
+        actor={'hp':10,'removed':False}
+        targets=[{'id':1}]
+        for values,expected in [((0,44,0),('cast',53)),((0,45,34,0),('cast',6104)),((0,45,35),('attack',))]:
+            fake=FakeRuntime(values)
+            self.assertTrue(battle.enemy_action(fake,actor,targets))
+            self.assertEqual(fake.out[-1],expected)
         for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
         self.fight(battle)
         for game in self.games:
-            self.assertEqual(_progress(game)['relic_stars'],1)
-            self.assertEqual(_progress(game)['relic_high'],29)
+            value=_progress(game)
+            self.assertEqual(value['relic_stars'],1)
+            self.assertEqual(value['relic_high'],19)
+            self.assertEqual(value['runs']['relic']['stage'],2)
+            self.assertIn('1:简单',value['relic_week_kills'])
+        trace,listing=self.a.progression.task_records()
+        self.assertTrue(any(row['id']==970002 for row in trace),trace)
+        self.assertIn(970002,listing['其他'])
         awards=battle.state['rewards']
         xp=[awards[g.progression.cid]['experience'] for g in self.games]
         self.assertEqual(xp[0],2*xp[1])
+        guard=relic_npc_id(2)
+        self.open_npc(2384,guard)
+        self.choose(guard,1)
+        battle=self.a._wild_battle
+        for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
+        self.fight(battle)
+        for game in self.games:
+            value=_progress(game)
+            self.assertEqual(value['relic_stars'],2)
+            self.assertEqual(value['relic_high'],18)
+            self.assertEqual(value['runs']['relic']['stage'],3)
+            self.assertIn('2:简单',value['relic_week_kills'])
         for game in self.games:
             self.position(game,2001,627,31)
             self.svc.drain(game)
@@ -1183,39 +1272,259 @@ class DailyContentTests(unittest.TestCase):
         reply=next(p for p in self.choose(6859,3) if mid(p)==1025)
         for game in self.games:self.assertIn(game.character['name'].encode('gb18030'),reply)
 
-    def test_visitor_team_clears_mobs_and_completes_all_three_scenes(self):
-        from native946_field_trials import VISITOR_STAGES, _mobs, _progress
+    def test_visitor_fourteen_stage_chain_task_menu_and_final_claim(self):
+        """真服长链：点任务项触发，对话/战斗交替，最后苍穹月领奖再回长安。"""
+        from unittest.mock import patch
+        from native946_field_trials import (VISITOR_STAGES, _progress, _visitor_spawn,
+                                             append_task_records, VISITOR_TASK_ID)
 
-        self.prepare_trial_team((573,67))
-        self.open_npc(2001,7510)
-        self.choose(7510,1)
-        self.choose(7510,1)
-        for index,stage in enumerate(VISITOR_STAGES):
-            scene,nid=stage['scene'],stage['npc']
-            mobs=_mobs(self.a)[1]
-            self.assertEqual(len(mobs),5)
-            self.assertTrue(all(_mobs(game)[1]==mobs for game in self.games))
-            for mob in mobs:
-                for game in self.games:self.position(game,scene,mob['x'],mob['y'])
-                self.assertIn(1025,[mid(p) for p in self.call(self.a,1034,mob['id'])])
-                self.choose(mob['id'],1)
-                battle=self.a._wild_battle
-                for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
+        # 本用例只验证流程推进；随机阵法由独立用例覆盖，此处固定无阵避免
+        # 隐身/躲闪等阵法效果影响一击必杀的测试打法。
+        patcher = patch('native946_field_trials.visitor_random_lineup', return_value=(0, 0))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.prepare_trial_team((573, 67))
+        self.assertEqual(len(VISITOR_STAGES), 14)
+        self.assertEqual(
+            [s['kind'] for s in VISITOR_STAGES],
+            ['dialog', 'dialog', 'battle', 'dialog', 'battle', 'dialog', 'battle',
+             'dialog', 'battle', 'dialog', 'dialog', 'battle', 'dialog', 'battle'])
+        self.assertEqual(
+            [s['npc_name'] for s in VISITOR_STAGES],
+            ['流浪汉', '小和尚', '壮汉', '老和尚', '老太监', '宫女', '流氓头子',
+             '村民', '村长', '小孩', '李白', '孩子母亲', '唐玄宗', '遗落的战士'])
+        # 长安苍穹月选难度后传送潼关
+        self.open_npc(2001, 7510)
+        reply = self.choose(7510, 1)
+        choices = menu(next(p for p in reply if mid(p) == 1025))[1]
+        self.assertEqual(choices, ['简单', '困难', '挑战'])
+        self.choose(7510, 1)
+        for game in self.games:
+            self.assertEqual(game.character['map_id'], 2433)
+            self.assertEqual(_progress(game)['runs']['visitor']['difficulty'], '简单')
+        trace = []; listing = {'其他': {}}
+        append_task_records(self.a.progression, self.a.progression.snapshot(), trace, listing)
+        rows = [r for r in trace if r['id'] == VISITOR_TASK_ID]
+        self.assertEqual(len(rows), 1)
+        self.assertIn('流浪汉', rows[0]['txt'])
+        self.assertEqual((rows[0]['scene'], rows[0]['x'], rows[0]['y']), (2433, 278, 66))
+
+        for index, stage in enumerate(VISITOR_STAGES):
+            npc_id, x, y = stage['npc'], *stage['cell']
+            if npc_id >= 8_780_000:
+                spawn = _visitor_spawn(self.a)
+                self.assertIsNotNone(spawn)
+                npc_id, x, y = spawn['id'], spawn['x'], spawn['y']
+            for game in self.games:
+                self.position(game, 2433, x, y)
+            labels = self.open_npc(2433, npc_id)
+            self.assertEqual(labels[0], '任务:[百年后的来客（简单）]')
+            self.assertEqual(labels[1:], ['<我找你有其他事>', '离开'])
+            self.assertEqual(self.a.dialog_actions[0]['op'],
+                             'visitor_dialog' if stage['kind'] == 'dialog' else 'visitor_fight')
+            self.choose(npc_id, 1)
+            if stage['kind'] == 'battle':
+                for game in self.games:  # 连续战斗前回满，避免前场残血导致战败
+                    snapshot = game.progression.snapshot()
+                    game.progression.set_vitals(snapshot['hpmax'], snapshot['mpmax'])
+                battle = self.a._wild_battle
+                self.assertEqual(len(battle.enemies()), len(stage['enemies']))
+                self.assertEqual(battle.enemies()[0]['name'], stage['enemies'][0][0])
+                for enemy in battle.enemies():
+                    # 阵法会加隐身/躲闪/反震，流程用例只验证推进，清掉这些副作用。
+                    enemy.update(hp=1, hpmax=1, initiative=-10, attack=0, mp=0,
+                                 dod_value=0, fanji_rate=0, cruel_rate=0, fatal_rate=0,
+                                 invisible_until=0, role_lineup_index=0)
                 self.fight(battle)
             for game in self.games:
-                self.assertEqual(_mobs(game)[1],[])
-                self.position(game,scene,*stage['cell'])
-                self.svc.drain(game)
-            self.assertEqual(self.open_npc(scene,nid)[0],'迎战')
-            self.choose(nid,1)
-            battle=self.a._wild_battle
-            for enemy in battle.enemies():enemy.update(hp=1,hpmax=1,initiative=-10)
-            self.fight(battle)
-            expected=VISITOR_STAGES[min(index+1,len(VISITOR_STAGES)-1)]['scene']
-            for game in self.games:
-                self.assertEqual(game.character['map_id'],expected)
-                self.assertEqual(_progress(game)['runs']['visitor']['stage'],index+1)
-                self.assertEqual(_progress(game)['visitor_high'],9-index)
+                self.assertEqual(_progress(game)['runs']['visitor']['stage'], index + 1)
+
+        # 十四段完成：点化身苍穹月弹任务对话框，点第一项领超高奖；再点弹返回长安窗。
+        for game in self.games:
+            self.position(game, 2433, 285, 77)
+        labels = self.open_npc(2433, 7518)
+        self.assertEqual(labels, ['任务:[百年后的来客（简单）]',
+                                  '<我找你有其他事>', '离开'])
+        self.choose(7518, 1)
+        for game in self.games:
+            self.assertEqual(_progress(game)['runs']['visitor']['stage'], 15)
+        labels = self.open_npc(2433, 7518)
+        self.assertEqual(labels, ['返回长安', '离开'])
+        self.choose(7518, 1)
+        self.assertEqual(self.a.character['map_id'], 2001)
+
+    def test_visitor_screenshot_rosters_and_npc_shapes(self):
+        """按实机截图核对阵容数量、造型与静态 NPC 造型。"""
+        from native946_field_trials import VISITOR_STAGES, _visitor_spawn
+
+        self.prepare_trial_team((573, 67))
+        by_name = {stage['npc_name']: stage for stage in VISITOR_STAGES}
+        # 壮汉：前三后五 8 人，1 号位游手好闲壮汉(2010)，其余高丽侍卫(2083)跟班喽啰
+        self.assertEqual(
+            [(n, s) for n, s in by_name['壮汉']['enemies']],
+            [('壮汉', 2010)] + [('跟班喽啰', 2083)] * 7)
+        self.assertEqual(by_name['壮汉']['formation'], '前三后五')
+        # 流氓头子：1 号位浪子＝奎木狼(4799)，4 赤琉金(4011)＋3 青冥妖(4008)，天机阵
+        self.assertEqual(
+            [(n, s) for n, s in by_name['流氓头子']['enemies']],
+            [('浪子', 4799)] + [('浪子侍卫', 4011)] * 4 + [('浪子侍卫', 4008)] * 3)
+        self.assertEqual(by_name['流氓头子']['formation'], '天机阵')
+        # 村长：饥肠辘辘的凶兽站 1 号位
+        self.assertEqual(
+            [(n, s) for n, s in by_name['村长']['enemies']],
+            [('饥肠辘辘的凶兽', 2036), ('财狼', 4340), ('白虎', 2090),
+             ('财狼', 4340), ('白虎', 2090), ('财狼', 4340),
+             ('白虎', 2090), ('财狼', 4340), ('白虎', 2090)])
+        # 孩子母亲：1 号位禁卫军(2078)「愤怒的将军」
+        self.assertEqual(
+            [(n, s) for n, s in by_name['孩子母亲']['enemies']][0],
+            ('愤怒的将军', 2078))
+        # 遗落的战士：1 号位妖魔化身(2096)，其余不变，开阳阵
+        self.assertEqual(
+            [(n, s) for n, s in by_name['遗落的战士']['enemies']],
+            [('妖魔化身', 2096), ('落草跟班', 2082), ('落草跟班', 2082),
+             ('落草心腹', 2301), ('落草的军官', 2078), ('落草心腹', 2301),
+             ('落草跟班', 2082), ('落草心腹', 2301), ('落草跟班', 2082),
+             ('落草跟班', 2082)])
+        self.assertEqual(by_name['遗落的战士']['formation'], '开阳阵')
+        self.assertEqual([by_name[n]['npc'] for n in
+                          ('村民', '村长', '小孩', '李白', '孩子母亲', '唐玄宗')],
+                         [7534, 7535, 7536, 7523, 7530, 7524])
+        self.assertEqual(by_name['宫女']['shape'], 2540)
+        self.assertEqual(by_name['遗落的战士']['cell'], (301, 83))
+
+    def test_visitor_random_enemy_lineup_and_main_slot(self):
+        """百年后的来客：怪物随机套用角色阵法表阵法，属性生效且主怪恒在 1 号位。"""
+        from unittest.mock import patch
+        from native946_role_systems import DATA
+        from native946_field_trials import (VISITOR, VISITOR_STAGES, FieldTrialBattle,
+                                             visitor_random_lineup)
+
+        config = DATA['new_lineup']['LineupConfig']
+        # 辅助函数只从角色阵法表里取非「无阵」编号，等级在 1..10。
+        with patch('native946_field_trials.Random') as fake:
+            fake.return_value.choice.side_effect = lambda seq: seq[0]
+            fake.return_value.randint.return_value = 7
+            self.assertEqual(visitor_random_lineup(), (1, 7))
+        for _ in range(40):
+            index, level = visitor_random_lineup()
+            self.assertIn(str(index), config)
+            self.assertNotEqual(index, 0)
+            self.assertTrue(1 <= level <= 10)
+
+        self.prepare_trial_team((573, 67))
+        stage = next(i for i, s in enumerate(VISITOR_STAGES) if s['kind'] == 'battle')
+        with patch('native946_field_trials.visitor_random_lineup', return_value=(6, 10)):
+            battle = FieldTrialBattle(self.a, self.games, VISITOR, '简单', stage)
+        # 敌方阵法写入 zone，入场布局固定 0（不随阵法挪动主怪站位）。
+        self.assertEqual(battle.zone['lineup'], 6)
+        self.assertEqual(battle.zone['lineup_level'], 10)
+        self.assertEqual(battle.zone['enemy_layout'], 0)
+        formation = battle.state['formation']
+        self.assertEqual(formation['enemy'], 6)
+        self.assertEqual(formation['enemy_level'], 10)
+        self.assertTrue(formation['enemy_rows'])  # 4603 包带敌方阵法站位
+        # 属性真实生效：每个敌人拿到阵法索引/等级并叠加了 seat_effects。
+        for enemy in battle.enemies():
+            self.assertEqual(enemy['role_lineup_index'], 6)
+            self.assertEqual(enemy['role_lineup_level'], 10)
+        main = battle.enemies()[0]
+        self.assertEqual(main['slot'], 1)
+        self.assertEqual(main['name'], VISITOR_STAGES[stage]['enemies'][0][0])
+        # 挑战档 1 号位敏 1000 不被随机阵法的速度加成覆盖。
+        with patch('native946_field_trials.visitor_random_lineup', return_value=(6, 10)):
+            challenge = FieldTrialBattle(self.a, self.games, VISITOR, '挑战', stage)
+        self.assertEqual(challenge.enemies()[0]['initiative'], 1000)
+        self.assertEqual(challenge.state['formation']['enemy'], 6)
+
+    def test_visitor_difficulty_stat_and_reward_rules(self):
+        """真服难度：困难属性2倍/奖励1.5倍，挑战属性4倍/奖励3倍/前3位敏1000。"""
+        from unittest.mock import patch
+        from native946_field_trials import (VISITOR_STAT_MULTIPLIER, VISITOR_REWARD_MULTIPLIER,
+                                             VISITOR_RESIST_LEVEL, FieldTrialBattle, VISITOR,
+                                             VISITOR_STAGES, battle_reward, Random)
+
+        self.assertEqual(VISITOR_STAT_MULTIPLIER['困难'], 2.0)
+        self.assertEqual(VISITOR_STAT_MULTIPLIER['挑战'], 4.0)
+        self.assertEqual(VISITOR_REWARD_MULTIPLIER['困难'], 1.5)
+        self.assertEqual(VISITOR_REWARD_MULTIPLIER['挑战'], 3.0)
+        self.assertEqual(VISITOR_RESIST_LEVEL['挑战'], 2)
+        self.prepare_trial_team((573, 67))
+        stage = next(i for i, s in enumerate(VISITOR_STAGES) if s['kind'] == 'battle')
+        # 难度倍率只比较基础属性，阵法由独立用例覆盖；此处固定无阵作对照。
+        with patch('native946_field_trials.visitor_random_lineup', return_value=(0, 0)):
+            easy = FieldTrialBattle(self.a, self.games, VISITOR, '简单', stage)
+            hard = FieldTrialBattle(self.a, self.games, VISITOR, '困难', stage)
+            challenge = FieldTrialBattle(self.a, self.games, VISITOR, '挑战', stage)
+        self.assertEqual(hard.enemies()[0]['hpmax'], easy.enemies()[0]['hpmax'] * 2)
+        self.assertEqual(challenge.enemies()[0]['hpmax'], easy.enemies()[0]['hpmax'] * 4)
+        self.assertEqual(challenge.enemies()[0]['initiative'], 1000)
+        self.assertEqual(len(challenge.enemies()), len(VISITOR_STAGES[stage]['enemies']))
+        reward = lambda difficulty: battle_reward(
+            VISITOR, difficulty, 100, high=False, rng=Random('fixed'))
+        self.assertEqual(reward('困难')['experience'], int(reward('简单')['experience'] * 1.5))
+        self.assertEqual(reward('挑战')['experience'], reward('简单')['experience'] * 3)
+
+    def test_visitor_avatar_returns_to_changan_from_task_scenes(self):
+        """回归：任务地图里的化身苍穹月（含潼关 7518）能送玩家回长安。"""
+        from native946_field_trials import VISITOR_AVATARS
+
+        self.prepare_trial_team((573, 67))
+        self.open_npc(2001, 7510)
+        self.choose(7510, 1)
+        self.choose(7510, 1)
+        self.assertEqual(self.a.character['map_id'], 2433)
+        for scene, nid in sorted(VISITOR_AVATARS):
+            labels = self.open_npc(scene, nid)
+            self.assertIn('返回长安', labels)
+            self.choose(nid, labels.index('返回长安') + 1)
+            self.assertEqual(self.a.character['map_id'], 2001)
+            self.assertLessEqual(abs(self.a.character['x'] - 573), 6)
+
+    def test_visitor_difficulty_selected_at_changan_not_in_dungeon(self):
+        """回归：难度在长安苍穹月选一次，进入副本后流浪汉处不再弹难度窗。"""
+        from native946_field_trials import _progress, _visitor_spawn, VISITOR_STAGES
+
+        self.prepare_trial_team((573, 67))
+        # 困难档需封圣，给全队补上参与条件
+        for game in self.games:
+            with game.progression.transaction() as db:
+                db.execute('UPDATE cultivation_state SET sanctification=1 WHERE character_id=?',
+                           (game.progression.cid,))
+        self.open_npc(2001, 7510)
+        reply = self.choose(7510, 1)
+        choices = menu(next(p for p in reply if mid(p) == 1025))[1]
+        self.assertEqual(choices, ['简单', '困难', '挑战'])
+        self.choose(7510, 2)  # 困难
+        for game in self.games:
+            self.assertEqual(_progress(game)['runs']['visitor']['difficulty'], '困难')
+        # 阶段0 流浪汉只给任务对话框，没有难度窗；第一项就是任务项
+        self.assertEqual(self.open_npc(2433, 7522),
+                         ['任务:[百年后的来客（困难）]', '<我找你有其他事>', '离开'])
+        self.choose(7522, 1)
+        for game in self.games:
+            self.position(game, 2433, 239, 52)
+        self.open_npc(2433, 7519)
+        self.choose(7519, 1)
+        # 阶段2 壮汉战斗用的难度是 run 里存的困难
+        for game in self.games:
+            self.position(game, 2433, 249, 61)
+        self.open_npc(2433, 7521)
+        self.choose(7521, 1)
+        self.assertEqual(self.a._wild_battle.difficulty, '困难')
+
+    def test_visitor_battle_roster_matches_stage_enemies(self):
+        """回归：三档难度的战斗阵容都按截图全员上场，不越界也不删减。"""
+        from native946_field_trials import FieldTrialBattle, VISITOR, VISITOR_STAGES
+
+        self.prepare_trial_team((573, 67))
+        for stage, data in enumerate(VISITOR_STAGES):
+            if data['kind'] != 'battle':
+                continue
+            for difficulty in ('简单', '困难', '挑战'):
+                battle = FieldTrialBattle(self.a, self.games, VISITOR, difficulty, stage)
+                self.assertEqual(len(battle.enemies()), len(data['enemies']))
+                self.assertEqual(battle.enemies()[0]['name'], data['enemies'][0][0])
 
     def test_star_round_snapshot_and_global_single_settlement(self):
         now = 1_800_000_000
