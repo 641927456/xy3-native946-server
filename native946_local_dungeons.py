@@ -4,6 +4,7 @@ from copy import deepcopy
 from secrets import token_hex
 
 from native946_codec import screen_notice, text_notice
+from native946_local_dungeon_plan import DUNGEONS
 from native946_role_systems import day, save, state
 from native946_wilderness import WildBattle
 
@@ -11,32 +12,8 @@ from native946_wilderness import WildBattle
 SOURCE = '本机规则'
 STORE = 'local_dungeons'
 
-# Each wave gives a title, a roster of (label, client shape, health in
-# ordinary attacks), and the casting interval of the first actor.
-DUNGEONS = {
-    'pine_drill': {
-        'name': '松风演练',
-        'level': 1,
-        'experience': 160,
-        'gold': 40,
-        'waves': (
-            ('巡场', (('木牌阵兵', 2108, 1), ('木牌阵兵', 2107, 1)), 0),
-            ('校阵', (('鸣哨阵兵', 2052, 3), ('护旗阵兵', 2107, 1)), 3),
-            ('守旗', (('守旗阵兵', 2090, 5), ('持旗阵兵', 2108, 2)), 2),
-        ),
-    },
-    'echo_court': {
-        'name': '回声试场',
-        'level': 30,
-        'experience': 560,
-        'gold': 100,
-        'waves': (
-            ('试音', (('引音兽', 3196, 2), ('回音兽', 2090, 2)), 3),
-            ('稳阵', (('护铃兽', 3327, 3), ('循声兽', 3196, 2)), 0),
-            ('止鸣', (('鸣阵兽', 2090, 6), ('回音兽', 3196, 2)), 2),
-        ),
-    },
-}
+# 阵容定义在 native946_local_dungeon_plan（纯数据，工作台「任务管理」也读它），
+# 工作台改完写 native946_local_dungeon_overrides.json，热更后这里拿到新值。
 
 
 class LocalDungeons:
@@ -178,14 +155,18 @@ class LocalDungeonBattle(WildBattle):
         design = DUNGEONS[run['key']]
         self.wave_name, lineup, interval = design['waves'][run['wave']]
         enemies = []
-        for index, (name, shape, blows) in enumerate(lineup):
+        for index, unit in enumerate(lineup):
+            name, shape, blows = unit[:3]
+            count = max(1, min(int(unit[3]), 10)) if len(unit) > 3 and unit[3] else 1
             attack = max(1, hero['hpmax'] // (36 if index == 0 else 48))
             stats = dict(hpmax=max(12, hero['attack'] * blows), attack=attack, defense=0,
                          mpmax=100, initiative=max(1, hero['initiative'] * 2 // 3))
             if not index and interval:
                 stats.update(skills={63: 1}, enemy_spell_percent=100,
                              enemy_spell_interval=interval, local_spell_damage=attack * 2)
-            enemies.append(dict(type=shape, name=name, guardian_type=0, combat_stats=stats))
+            for _ in range(count):     # 工作台可以把同一条阵容填成多只
+                enemies.append(dict(type=shape, name=name, guardian_type=0,
+                                    combat_stats=dict(stats)))
         super().__init__(game, [game], dict(scene_name=design['name'], levels=[hero['level']] * 2,
                          fixed_roster=True, enemies=enemies, entry_notice=f'开始挑战「{self.wave_name}」。'))
 
