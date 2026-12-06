@@ -150,7 +150,12 @@ class Dungeons:
         if activity:choices.append(('更多活动资料与剧情',dict(op='detail',id=activity['id'])))
         choices.append(('返回副本与秘境目录',dict(op='dungeon_list',page=(key-1)//PAGE_SIZE)))
         text=description(row['Name'])
-        if key in (25,26):
+        if key==26:
+            text+='#r#r已按原版 GroupConfig 接通 7 场阶段战斗：'
+            text+='天涯妖魔→天涯妖王→天兵→昔日天蓬→鬼差→拘魂陆判→终章·神秘老人。'
+            text+='#r造型、名字取自原版 MonsterConfig，第 1 场结束后有时间机关。'
+            text+='#r本机流程为单人、每天一次，通关奖励为经验与现金。'
+        elif key==25:
             text+='#r原入口已接本机战斗和奖励流程。原版逐战规则待接通。'
         else:
             text+='#r#r接入状态：完整副本流程、战斗与奖励结算待接通。'

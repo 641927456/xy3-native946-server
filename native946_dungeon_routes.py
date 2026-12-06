@@ -6,6 +6,7 @@ from secrets import randbelow, token_hex
 from time import time
 
 from native946_codec import packet, text_notice
+from native946_dungeon_route_plan import ROUTES
 from native946_dungeons import ENTRANCES, RECORDS, _puzzle
 from native946_map import load_map
 from native946_wilderness import WildBattle
@@ -14,22 +15,8 @@ from native946_world import INSTANCE_SCENES as SCENES
 
 GUIDE = {25: 980025, 26: 980026}
 
-# Locally authored encounters on preinstalled scenes. The battle roster entries
-# describe display shape, health in ordinary attacks, and bell credit.
-ROUTES = {
-    25: dict(level=180, cultivation='ascension', grade='飞升180级', experience=3800, gold=480,
-             waves=(
-                 (8716, '巡阵', (('寻隙阵灵', 2108, 2, 1), ('护阵阵灵', 2107, 2, 1)), 0),
-                 (8717, '破阵', (('回响阵灵', 2052, 3, 2), ('护阵阵灵', 2107, 2, 1)), 3),
-                 (8718, '镇阵', (('镇阵幻影', 2090, 6, 4), ('回响阵灵', 2108, 2, 2)), 2),
-             )),
-    26: dict(level=165, cultivation='sanctification', grade='封圣165级', experience=4200, gold=520,
-             waves=(
-                 (8627, '测隙', (('裂隙巡灵', 3196, 2, 0), ('回声巡灵', 2107, 2, 0)), 0),
-                 (8628, '守界', (('逐潮幻影', 2052, 4, 0), ('小潮幻影', 2108, 2, 0)), 3),
-                 (8634, '合界', (('凝潮幻影', 3327, 7, 0), ('回声巡灵', 3196, 2, 0)), 2),
-             )),
-}
+# 阵容定义在 native946_dungeon_route_plan（纯数据，工作台「任务管理」也读它），
+# 工作台改完写 native946_dungeon_route_overrides.json，热更后这里拿到新值。
 ENTRY_KEYS = {(ENTRANCES[key][0]['scene'], ENTRANCES[key][0]['npc']): key for key in ROUTES}
 SCENE_KEYS = {wave[0]: key for key, route in ROUTES.items() for wave in route['waves']}
 HK = timezone(timedelta(hours=8))
@@ -251,14 +238,26 @@ class DungeonRouteBattle(WildBattle):
         key = run['dungeon_id']
         _,label,lineup,interval = ROUTES[key]['waves'][run['stage']]
         templates = []
-        for index,(name,shape,blows,credit) in enumerate(lineup):
+        for index,unit in enumerate(lineup):
+            name,shape,blows,credit = unit[:4]
+            skills = unit[4] if len(unit)>4 else ()
+            count = max(1,min(int(unit[5]),10)) if len(unit)>5 and unit[5] else 1
             attack = max(1,hero['hpmax']//(32 if index==0 else 48))
             stats = dict(hpmax=max(15,hero['attack']*blows),attack=attack,defense=0,mpmax=160,
                          initiative=max(1,hero['initiative']*2//3),bell_reward=credit)
-            if index==0 and interval:
+            if skills and index==0:
+                # 原版这 19 只怪带的是 4 位数法术（妖蛊缠身、为虎作伥、力大无穷、
+                # 回春术…），本机战斗没有对应的控制/召唤/治疗链，直接放会卡回合。
+                # 造型、名字、原版技能列表仍保留在 waves 里供图鉴和工作台查看，
+                # 战斗内主怪统一用五雷轰顶（63），小怪普通攻击。
+                stats.update(skills={63:1},enemy_spell_percent=60,
+                             enemy_spell_interval=interval or 2,local_spell_damage=attack*2)
+            elif index==0 and interval:
                 stats.update(skills={63:1},enemy_spell_percent=100,enemy_spell_interval=interval,
                              local_spell_damage=attack*2)
-            templates.append(dict(type=shape,name=name,guardian_type=0,combat_stats=stats))
+            for _ in range(count):     # 工作台可以把同一条阵容填成多只
+                templates.append(dict(type=shape,name=name,guardian_type=0,
+                                      combat_stats=dict(stats)))
         zone = dict(scene_name=RECORDS[key]['Name'],levels=[hero['level']]*2,enemies=templates,
                     fixed_roster=True,entry_notice=f'第{run["stage"]+1}场：{label}（本机战斗规则）。')
         if key==25:
